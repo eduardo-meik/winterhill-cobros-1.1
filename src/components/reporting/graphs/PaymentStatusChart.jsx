@@ -34,6 +34,7 @@ export const PaymentStatusChart = forwardRef(({ data, loading }, ref) => {
   const processPaymentStatus = (payments) => {
     const statusTotals = payments.reduce((acc, payment) => {
       const status = payment.status || 'unknown';
+      if (status === 'cancelled') return acc;
       const amount = parseFloat(payment.amount || 0);
       acc[status] = (acc[status] || 0) + amount;
       return acc;

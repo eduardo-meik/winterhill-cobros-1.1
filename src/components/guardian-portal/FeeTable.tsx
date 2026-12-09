@@ -122,6 +122,8 @@ export const FeeTable: React.FC<FeeTableProps> = ({
             Atrasada
           </span>
         );
+      case 'cancelled':
+        return <span className="text-xs text-gray-500 dark:text-gray-400">Anulada</span>;
       default:
         return <span className="text-xs text-gray-500 dark:text-gray-400">-</span>;
     }

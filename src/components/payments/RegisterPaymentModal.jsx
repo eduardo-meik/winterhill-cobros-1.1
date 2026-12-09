@@ -153,6 +153,10 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
       setValidationMessage('❌ Esta cuota ya está pagada');
       return;
     }
+    if (!selectedCuota.isPending) {
+      setValidationMessage('❌ Esta cuota no está disponible para pago');
+      return;
+    }
 
     if (selectedAmount && parseFloat(selectedAmount) !== selectedCuota.amount) {
       setValidationMessage(`⚠️ El monto no coincide con la cuota (esperado: $${selectedCuota.amount.toLocaleString()})`);
@@ -186,6 +190,10 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
 
         if (selectedCuota.isPaid) {
           toast.error('Esta cuota ya está pagada');
+          return;
+        }
+        if (!selectedCuota.isPending) {
+          toast.error('Esta cuota no está disponible para pago');
           return;
         }
 
@@ -233,7 +241,6 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
           .eq('student_id', data.student_id)
           .eq('numero_cuota', cuotaNumber)
           .eq('year_academico', paymentData.year_academico)
-          .neq('status', 'paid')
           .limit(1);
 
         if (findErr) throw findErr;
@@ -242,6 +249,10 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
           const existing = existingRows[0];
           if (existing.status === 'paid') {
             toast.error('Esta cuota ya está pagada');
+            return;
+          }
+          if (!['pending', 'overdue'].includes(existing.status)) {
+            toast.error('Esta cuota no está disponible para pago');
             return;
           }
 
@@ -257,12 +268,17 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
             year_academico: paymentData.year_academico
           };
 
-          const { error: updErr } = await supabase
+          const { data: updatedRows, error: updErr } = await supabase
             .from('fee')
-            .update(updatePayload, { returning: 'minimal' })
-            .eq('id', existing.id);
+            .update(updatePayload)
+            .eq('id', existing.id)
+            .in('status', ['pending', 'overdue'])
+            .select('id');
 
           if (updErr) throw updErr;
+          if (!updatedRows?.length) {
+            throw new Error('La cuota cambió de estado. Actualice la información antes de registrar el pago.');
+          }
 
           toast.success('Pago registrado exitosamente');
           // Ask to print receipt
@@ -446,11 +462,12 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
                               <option 
                                 key={cuota.numero} 
                                 value={cuota.numero}
-                                disabled={cuota.isPaid}
+                                disabled={!cuota.isPending}
                               >
                                 Cuota {cuota.numero} - ${cuota.amount.toLocaleString()} 
                                 {cuota.isPaid ? ' (PAGADA)' : ''} 
                                 {cuota.isPending ? ' (PENDIENTE)' : ''}
+                                {cuota.status === 'cancelled' ? ' (ANULADA)' : ''}
                               </option>
                             ))}
                           </select>
@@ -463,7 +480,7 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
                               </h4>
                               <div className="text-sm text-gray-600 dark:text-gray-400">
                                 <p>Monto: ${selectedCuotaInfo.amount.toLocaleString()}</p>
-                                <p>Estado: {selectedCuotaInfo.isPaid ? 'Pagada' : 'Pendiente'}</p>
+                                <p>Estado: {selectedCuotaInfo.isPaid ? 'Pagada' : selectedCuotaInfo.isPending ? 'Pendiente' : 'Anulada'}</p>
                                 {selectedCuotaInfo.due_date && (
                                   <p>Vencimiento: {new Date(selectedCuotaInfo.due_date).toLocaleDateString()}</p>
                                 )}

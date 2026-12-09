@@ -13,7 +13,8 @@ function calculateSummaryData(data) {
   const totalPending = data.filter(item => item.status === 'pending').reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
   const totalOverdue = data.filter(item => item.status === 'overdue').reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
   const overdueFees = data.filter(item => item.status === 'overdue').length;
-  const delinquencyRate = data.length > 0 ? ((overdueFees / data.length) * 100).toFixed(1) : "0.0";
+  const activeFees = data.filter(item => item.status !== 'cancelled').length;
+  const delinquencyRate = activeFees > 0 ? ((overdueFees / activeFees) * 100).toFixed(1) : "0.0";
 
   return { totalPaid, totalPending, totalOverdue, paymentCount: data.length, delinquencyRate };
 }
@@ -65,7 +66,7 @@ function formatDataForExport(validData) {
     'RUN': item.student?.run || 'N/A',
     'Cuota N°': item.numero_cuota || 'N/A',
     'Monto': parseInt(item.amount || 0).toLocaleString('es-CL'),
-    'Estado': item.status === 'paid' ? 'Pagado' : item.status === 'pending' ? 'Pendiente' : 'Vencido',
+    'Estado': item.status === 'paid' ? 'Pagado' : item.status === 'pending' ? 'Pendiente' : item.status === 'cancelled' ? 'Anulado' : 'Vencido',
     'Fecha Vencimiento': item.due_date ? format(new Date(item.due_date), 'dd/MM/yyyy') : 'N/A',
     'Fecha Pago': item.payment_date ? format(new Date(item.payment_date), 'dd/MM/yyyy') : 'N/A',
     'Método Pago': item.payment_method || 'N/A'

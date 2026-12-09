@@ -155,6 +155,7 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
 
       await updateFee.mutateAsync({
         id: payment.id,
+        expectedStatus: payment.status,
         data: {
           amount: parseFloat(formData.amount),
           payment_date: formData.payment_date,
@@ -279,6 +280,7 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
 
       await updateFee.mutateAsync({
         id: payment.id,
+        expectedStatus: payment.status,
         data: {
           amount: amountNum,
           payment_date: registerData.payment_date,
@@ -705,7 +707,7 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
                    />
                    <DetailItem 
                      label="Estado" 
-                     value={payment.status === 'paid' ? 'Pagado' : payment.status === 'pending' ? 'Pendiente' : 'Vencido'}
+                     value={payment.status === 'paid' ? 'Pagado' : payment.status === 'pending' ? 'Pendiente' : payment.status === 'cancelled' ? 'Anulado' : 'Vencido'}
                    />
                    <DetailItem 
                      label="Fecha de Vencimiento" 
@@ -819,7 +821,7 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
                   >
                     Cerrar
                   </button>
-                  {permissions.showEditPaymentButton && (
+                  {permissions.showEditPaymentButton && payment.status !== 'cancelled' && (
                     <button
                       onClick={() => setIsEditing(true)}
                       className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-light rounded-lg transition-colors"
@@ -828,7 +830,7 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
                     </button>
                   )}
                   {/* ASIST: Registrar pago si no está pagado */}
-                  {permissions.isAssistant() && payment.status !== 'paid' && (payment.year_academico ?? currentCalendarYear) >= currentCalendarYear && (
+                  {permissions.isAssistant() && ['pending', 'overdue'].includes(payment.status) && (payment.year_academico ?? currentCalendarYear) >= currentCalendarYear && (
                     <button
                       onClick={() => setIsRegistering(true)}
                       className="px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-primary-light rounded-lg transition-colors"

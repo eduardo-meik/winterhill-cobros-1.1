@@ -95,6 +95,7 @@ export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
         });
         const today = new Date();
         (fees || []).forEach(f => {
+          if (f.status === 'cancelled') return;
           const sid = f.student_id;
           if (!summary[sid]) summary[sid] = { paid: 0, pending: 0, overdue: 0, total: 0 };
           const amt = Number(f.amount) || 0;

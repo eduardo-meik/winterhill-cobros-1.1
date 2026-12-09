@@ -15,7 +15,7 @@ export interface Fee {
   amount: number;
   due_date: string;
   payment_date: string | null;
-  status: 'paid' | 'pending' | 'overdue';
+  status: 'paid' | 'pending' | 'overdue' | 'cancelled';
   payment_method: string | null;
   num_boleta: string | null;
   mov_bancario: string | null;
@@ -179,6 +179,22 @@ export async function fetchGuardianFeesAllYears(guardianId: string): Promise<Fee
 }
 
 /**
+ * Parses YYYY-MM-DD as a local calendar date.
+ * `new Date('2026-03-05')` is UTC midnight, which in America/Santiago is the previous
+ * day; comparing those instants marks fees overdue one day early.
+ */
+export function parseCalendarDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (match) {
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
  * Process fees and compute real-time status based on due_date
  */
 function processFeesWithStatus(fees: any[]): Fee[] {
@@ -189,14 +205,15 @@ function processFeesWithStatus(fees: any[]): Fee[] {
     let computedStatus = fee.status;
     
     // If already paid, keep paid status
-    if (fee.status === 'paid' || fee.payment_date) {
+    if (fee.status === 'cancelled') {
+      computedStatus = 'cancelled';
+    } else if (fee.status === 'paid' || fee.payment_date) {
       computedStatus = 'paid';
     } else {
       // Otherwise check if overdue
-      const dueDate = new Date(fee.due_date);
-      dueDate.setHours(0, 0, 0, 0);
+      const dueDate = parseCalendarDate(fee.due_date);
       
-      if (dueDate < today) {
+      if (dueDate && dueDate < today) {
         computedStatus = 'overdue';
       } else {
         computedStatus = 'pending';
@@ -218,7 +235,7 @@ function processFeesWithStatus(fees: any[]): Fee[] {
       nom_curso: fee.students.curso.nom_curso
     } : undefined;
 
-    const normalizedYear = fee.year ?? fee.year_academico ?? (fee.due_date ? new Date(fee.due_date).getFullYear() : null);
+    const normalizedYear = fee.year ?? fee.year_academico ?? (parseCalendarDate(fee.due_date)?.getFullYear() ?? null);
     const normalizedYearAcademico = fee.year_academico ?? fee.year ?? normalizedYear;
 
     return {
@@ -252,13 +269,13 @@ export function getUpcomingPayments(fees: Fee[], days: number = 30): Fee[] {
   futureDate.setDate(futureDate.getDate() + days);
 
   return fees.filter(fee => {
-    if (fee.status === 'paid') return false;
+    if (fee.status !== 'pending' && fee.status !== 'overdue') return false;
     
-    const dueDate = new Date(fee.due_date);
-    dueDate.setHours(0, 0, 0, 0);
+    const dueDate = parseCalendarDate(fee.due_date);
+    if (!dueDate) return false;
     
     return dueDate >= today && dueDate <= futureDate;
-  }).sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime());
+  }).sort((a, b) => (parseCalendarDate(a.due_date)?.getTime() ?? 0) - (parseCalendarDate(b.due_date)?.getTime() ?? 0));
 }
 
 /**
@@ -272,11 +289,11 @@ export function calculateFeeStats(fees: Fee[]): FeeStats {
   const totalPaid = paidFees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0);
   const totalPending = pendingFees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0);
   const totalOverdue = overdueFees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0);
-  const totalAmount = fees.reduce((sum, fee) => sum + Number(fee.amount || 0), 0);
+  const totalAmount = totalPaid + totalPending + totalOverdue;
 
   // Find next due date from pending fees
   const upcomingPayments = [...pendingFees].sort(
-    (a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
+    (a, b) => (parseCalendarDate(a.due_date)?.getTime() ?? 0) - (parseCalendarDate(b.due_date)?.getTime() ?? 0)
   );
   const nextDueDate = upcomingPayments.length > 0 ? upcomingPayments[0].due_date : null;
 

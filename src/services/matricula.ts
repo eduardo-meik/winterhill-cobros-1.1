@@ -423,23 +423,14 @@ export async function removeStudentFromEnrollment(enrollmentId: string, studentI
   }
 }
 
-// Update enrollment.meta merging existing JSON with a patch
+// Update enrollment.meta merging existing JSON with a patch (atomic on the server)
 export async function updateEnrollmentMeta(enrollmentId: string, patch: Record<string, any>): Promise<boolean> {
   try {
-    const { data: existing, error: selErr } = await supabase
-      .from('enrollments')
-      .select('meta')
-      .eq('id', enrollmentId)
-      .limit(1)
-      .single();
-    if (selErr) throw selErr;
-    const currentMeta = (existing?.meta as any) || {};
-    const merged = { ...currentMeta, ...patch };
-    const { error: updErr } = await supabase
-      .from('enrollments')
-      .update({ meta: merged })
-      .eq('id', enrollmentId);
-    if (updErr) throw updErr;
+    const { error } = await supabase.rpc('merge_enrollment_meta', {
+      p_enrollment_id: enrollmentId,
+      p_patch: patch,
+    });
+    if (error) throw error;
     return true;
   } catch (e) {
     console.error('updateEnrollmentMeta error', e);

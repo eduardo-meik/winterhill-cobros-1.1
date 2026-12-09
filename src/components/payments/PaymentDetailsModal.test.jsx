@@ -78,6 +78,14 @@ function createStudentGuardianBuilder(rows) {
 }
 
 describe('PaymentDetailsModal', () => {
+  const originalResizeObserver = global.ResizeObserver;
+  beforeAll(() => {
+    global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  });
+  afterAll(() => {
+    global.ResizeObserver = originalResizeObserver;
+  });
+
   const onClose = jest.fn();
   const onSuccess = jest.fn();
 
@@ -175,5 +183,12 @@ describe('PaymentDetailsModal', () => {
         })
       );
     });
+
+  });
+
+  it('no permite editar una cuota anulada', async () => {
+    render(<PaymentDetailsModal payment={{ ...payment, status: 'cancelled' }} onClose={onClose} onSuccess={onSuccess} />);
+    expect(await screen.findByText('Anulado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar Pago' })).not.toBeInTheDocument();
   });
 });

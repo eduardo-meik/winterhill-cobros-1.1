@@ -60,6 +60,7 @@ export function useReportData() {
     const map = {};
     const today = new Date();
     data.forEach(fee => {
+      if (fee.status === 'cancelled') return;
       const studentId = fee.student_id || fee.student?.id;
       if (!studentId) return;
       const guardianIds = studentGuardianMap[studentId] || [];

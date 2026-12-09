@@ -168,6 +168,7 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
 
       // Process fees
       (fees || []).forEach(f => {
+        if (f.status === 'cancelled') return;
         const yr = f.year_academico;
         if (!yearMap[yr]) yearMap[yr] = { year: yr, enrollmentStatus: null, guardianName: null, curso: null, feesPaid: 0, feesTotal: 0 };
         yearMap[yr].feesTotal += 1;
