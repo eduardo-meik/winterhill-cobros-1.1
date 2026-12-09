@@ -15,6 +15,7 @@ import { usePaymentsFeesQuery } from '../../hooks/queries/usePaymentsFeesQuery';
 import { useAcademicYear } from '../../contexts/AcademicYearContext';
 import { ActiveFiltersBar } from '../ui/ActiveFiltersBar';
 import { usePermissions } from '../../hooks/usePermissions';
+import { matchesSearch } from '../../utils/search';
 
 // Note: Changed from PaymentsPage to PaymentsPage to match import expectations
 export function PaymentsPage() {
@@ -132,17 +133,16 @@ export function PaymentsPage() {
           }
         }
 
-        // Search filter - optimize string operations
+        // Search filter - reuse the shared normalization (case, accents, RUN)
         if (filters.search) {
-          const searchTerm = filters.search.toLowerCase();
           const studentName = payment.student?.whole_name || 
             `${payment.student?.first_name || ''} ${payment.student?.apellido_paterno || ''}`;
           
-          // Use includes for faster string matching
-          return (
-            studentName.toLowerCase().includes(searchTerm) ||
-            (payment.student?.run && payment.student.run.toLowerCase().includes(searchTerm)) ||
-            (payment.numero_cuota && payment.numero_cuota.toString().includes(searchTerm))
+          return matchesSearch(
+            filters.search,
+            studentName,
+            payment.student?.run,
+            payment.numero_cuota
           );
         }
         

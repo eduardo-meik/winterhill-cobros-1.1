@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
+import { matchesSearch } from '../../utils/search';
 import toast from 'react-hot-toast';
 
 export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, error }) {
@@ -14,20 +15,50 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
   const fetchGuardians = async () => {
     try {
       setLoading(true);
-      const { data, error: fetchError } = await supabase
-        .from('guardians')
-        .select(`
-          id,
-          first_name,
-          last_name,
-          run,
-          relationship_type,
-          tipo_apoderado 
-        `)
-        .order('last_name', { ascending: true });
+      const pageSize = 1000;
+      const rows = [];
+      const seen = new Set();
+      let total = null;
+      let start = 0;
 
-      if (fetchError) throw fetchError;
-      setAllGuardians(data || []);
+      while (true) {
+        const { data, error: fetchError, count } = await supabase
+          .from('guardians')
+          .select(`
+            id,
+            first_name,
+            last_name,
+            run,
+            relationship_type,
+            tipo_apoderado
+          `, { count: 'exact' })
+          .order('last_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(start, start + pageSize - 1);
+
+        if (fetchError) throw fetchError;
+        if (typeof count !== 'number' || !Array.isArray(data)) {
+          throw new Error('No se pudo verificar el total de apoderados');
+        }
+        if (total !== null && count !== total) {
+          throw new Error('Los apoderados cambiaron durante la carga');
+        }
+        total = count;
+        for (const guardian of data) {
+          if (!guardian.id || seen.has(guardian.id)) {
+            throw new Error('Se detectaron apoderados duplicados durante la carga');
+          }
+          seen.add(guardian.id);
+        }
+        rows.push(...data);
+        if (rows.length === total) break;
+        if (data.length === 0 || rows.length > total) {
+          throw new Error('La carga de apoderados estÃ¡ incompleta');
+        }
+        start += data.length;
+      }
+
+      setAllGuardians(rows);
     } catch (fetchError) {
       console.error('Error fetching guardians:', fetchError);
       toast.error('Error al cargar los apoderados');
@@ -36,12 +67,9 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
     }
   };
 
-  const filteredGuardians = allGuardians.filter(guardian => {
-    const searchLower = searchTerm.toLowerCase();
-    const nameMatch = `${guardian.first_name} ${guardian.last_name}`.toLowerCase().includes(searchLower);
-    const runMatch = guardian.run?.toLowerCase().includes(searchLower);
-    return nameMatch || runMatch;
-  });
+  const filteredGuardians = allGuardians.filter(guardian =>
+    matchesSearch(searchTerm, `${guardian.first_name} ${guardian.last_name}`, guardian.run)
+  );
 
   const handleCheckboxChange = (guardianId) => {
     const guardian = allGuardians.find(g => g.id === guardianId);
@@ -71,6 +99,7 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
       <input
         type="text"
         placeholder="Buscar apoderado por nombre o RUN..."
+        aria-label="Buscar apoderado por nombre o RUN"
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}
         className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-hover text-gray-900 dark:text-white focus:ring-2 focus:ring-primary/20 focus:border-primary"
@@ -100,8 +129,8 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       RUT: {guardian.run}
-                      {guardian.relationship_type ? ` • Relación: ${guardian.relationship_type}` : ''}
-                      {guardian.tipo_apoderado ? ` • Tipo General: ${guardian.tipo_apoderado}` : ''}
+                      {guardian.relationship_type ? ` â€¢ RelaciÃ³n: ${guardian.relationship_type}` : ''}
+                      {guardian.tipo_apoderado ? ` â€¢ Tipo General: ${guardian.tipo_apoderado}` : ''}
                     </p>
                   </div>
                 </div>
@@ -117,9 +146,9 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
                       className="w-full sm:w-auto px-3 py-1.5 text-xs rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-bg focus:ring-1 focus:ring-primary focus:border-primary shadow-sm"
                     >
                       <option value="">-- Seleccionar Rol --</option>
-                      <option value="ECONOMICO">Económico</option>
-                      <option value="PEDAGOGICO">Pedagógico</option>
-                      <option value="AMBOS">Ambos (Económico y Pedagógico)</option>
+                      <option value="ECONOMICO">EconÃ³mico</option>
+                      <option value="PEDAGOGICO">PedagÃ³gico</option>
+                      <option value="AMBOS">Ambos (EconÃ³mico y PedagÃ³gico)</option>
                       <option value="OTRO">Otro</option>
                     </select>
                   </div>

@@ -11,6 +11,7 @@ import { usePagination } from '../../hooks/usePagination';
 import { Pagination } from '../ui/Pagination';
 import { ActiveFiltersBar } from '../ui/ActiveFiltersBar';
 import { useAcademicYear } from '../../contexts/AcademicYearContext';
+import { matchesSearch } from '../../utils/search';
 
 export function GuardiansPage() {
   const [guardians, setGuardians] = useState([]);
@@ -40,38 +41,55 @@ export function GuardiansPage() {
 
   // Memoized filtering — replaces dual state pattern
   const filteredGuardians = useMemo(() => {
-    const normalizeText = (text = '') => text
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-
-    const searchNormalized = normalizeText(debouncedSearch);
-
     return guardians.filter(guardian => {
       if (relationshipType !== 'all' && guardian.relationship_type !== relationshipType) return false;
       if (!debouncedSearch) return true;
 
       const fullName = `${guardian.first_name || ''} ${guardian.last_name || ''}`;
-      const normalizedName = normalizeText(fullName);
-      const normalizedRut = normalizeText(guardian.rut || '');
-
-      return normalizedName.includes(searchNormalized) ||
-             normalizedRut.includes(searchNormalized);
+      return matchesSearch(debouncedSearch, fullName, guardian.rut);
     });
   }, [guardians, debouncedSearch, relationshipType]);
 
   const fetchGuardians = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('guardians')
-        .select('*')
-        .order('last_name', { ascending: true });
+      const pageSize = 1000;
+      const rows = [];
+      const seen = new Set();
+      let total = null;
+      let start = 0;
 
-      if (error) throw error;
+      while (true) {
+        const { data, error, count } = await supabase
+          .from('guardians')
+          .select('*', { count: 'exact' })
+          .order('last_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(start, start + pageSize - 1);
 
-      const fetchedGuardians = data || [];
-      setGuardians(fetchedGuardians);
+        if (error) throw error;
+        if (typeof count !== 'number' || !Array.isArray(data)) {
+          throw new Error('No se pudo verificar el total de apoderados');
+        }
+        if (total !== null && count !== total) {
+          throw new Error('Los apoderados cambiaron durante la carga');
+        }
+        total = count;
+        for (const guardian of data) {
+          if (!guardian.id || seen.has(guardian.id)) {
+            throw new Error('Se detectaron apoderados duplicados durante la carga');
+          }
+          seen.add(guardian.id);
+        }
+        rows.push(...data);
+        if (rows.length === total) break;
+        if (data.length === 0 || rows.length > total) {
+          throw new Error('La carga de apoderados está incompleta');
+        }
+        start += data.length;
+      }
+
+      setGuardians(rows);
     } catch (error) {
       toast.error('Error al cargar los apoderados');
       console.error('Error:', error);

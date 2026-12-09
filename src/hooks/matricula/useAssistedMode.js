@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../services/supabase';
+import { buildGuardianSearchFilter } from '../../utils/search';
 
 /**
  * Handles assisted-mode guardian search + selection for ADMIN/ASIST staff.
@@ -59,25 +60,39 @@ export function useAssistedMode({
   }, [assistedMode, navigationGuardianId, navigationGuardianSnapshot, assistedGuardian?.id]);
 
   // Search guardians by name/run/email
+  const searchRequestRef = useRef(0);
+  const lastQueryRef = useRef('');
   const searchGuardians = useCallback(async (q) => {
-    if (!q || q.trim().length < 2) {
+    const term = (q || '').trim();
+    const filter = buildGuardianSearchFilter(term);
+    if (!filter) {
+      searchRequestRef.current += 1;
       setGuardianResults([]);
       return;
     }
+    const requestId = searchRequestRef.current + 1;
+    searchRequestRef.current = requestId;
+    lastQueryRef.current = term;
     try {
       setGuardianSearchLoading(true);
-      const orFilter = `first_name.ilike.%${q}%,last_name.ilike.%${q}%,run.ilike.%${q}%,email.ilike.%${q}%`;
       const { data, error } = await supabase
         .from('guardians')
         .select('id, first_name, last_name, run, email')
-        .or(orFilter)
+        .or(filter)
+        .order('last_name', { ascending: true })
+        .order('first_name', { ascending: true })
         .limit(10);
       if (error) throw error;
-      setGuardianResults(data || []);
+      // Ignore answers that arrive after a newer search started.
+      if (searchRequestRef.current === requestId) {
+        setGuardianResults(data || []);
+      }
     } catch (e) {
       console.error('Guardian search error:', e?.message || e);
     } finally {
-      setGuardianSearchLoading(false);
+      if (searchRequestRef.current === requestId) {
+        setGuardianSearchLoading(false);
+      }
     }
   }, []);
 
@@ -95,6 +110,16 @@ export function useAssistedMode({
     }
   }, [guardianSearch, searchGuardians]);
 
+  // Run a pending debounce immediately without firing the query twice.
+  const submitGuardianSearch = useCallback(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    if (lastQueryRef.current === guardianSearch.trim() && guardianResults.length > 0) return;
+    return searchGuardians(guardianSearch);
+  }, [guardianSearch, guardianResults.length, searchGuardians]);
+
   // Clear finalize alerts when guardian changes
   const clearGuardian = useCallback(() => {
     setAssistedGuardian(null);
@@ -111,6 +136,7 @@ export function useAssistedMode({
     guardianSearchLoading,
     searchGuardians,
     debouncedSearchGuardians,
+    submitGuardianSearch,
     guardianModalOpen,
     setGuardianModalOpen,
     handleGuardianModalSuccess,

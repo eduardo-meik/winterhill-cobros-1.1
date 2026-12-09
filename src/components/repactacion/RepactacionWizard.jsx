@@ -17,6 +17,7 @@ import {
 } from '../../services/matricula';
 import { generatePDFFromHTML, downloadPDFBlob } from '../../services/pdfGenerator';
 import { supabase } from '../../services/supabase';
+import { buildGuardianSearchFilter } from '../../utils/search';
 import { isStaffProfile } from '../../constants/roles';
 
 export default function RepactacionWizard() {
@@ -130,26 +131,38 @@ export default function RepactacionWizard() {
     })();
   }, [user, assistedMode, assistedGuardian?.id]);
 
+  const searchRequestRef = useRef(0);
+  const lastQueryRef = useRef('');
   const searchGuardians = useCallback(async (q) => {
-    if (!q || q.trim().length < 2) {
+    const term = (q || '').trim();
+    const filter = buildGuardianSearchFilter(term);
+    if (!filter) {
+      searchRequestRef.current += 1;
       setGuardianResults([]);
       return;
     }
+    const requestId = searchRequestRef.current + 1;
+    searchRequestRef.current = requestId;
+    lastQueryRef.current = term;
     try {
       setGuardianSearchLoading(true);
-      const term = q.trim().replace(/[%_\\]/g, '');
-      const pattern = `%${term}%`;
       const { data, error } = await supabase
         .from('guardians')
         .select('id, first_name, last_name, run, email')
-        .or(`first_name.ilike.${pattern},last_name.ilike.${pattern},run.ilike.${pattern},email.ilike.${pattern}`)
+        .or(filter)
+        .order('last_name', { ascending: true })
+        .order('first_name', { ascending: true })
         .limit(10);
       if (error) throw error;
-      setGuardianResults(data || []);
+      if (searchRequestRef.current === requestId) {
+        setGuardianResults(data || []);
+      }
     } catch (e) {
       console.error('search guardians', e);
     } finally {
-      setGuardianSearchLoading(false);
+      if (searchRequestRef.current === requestId) {
+        setGuardianSearchLoading(false);
+      }
     }
   }, []);
 
@@ -158,6 +171,15 @@ export default function RepactacionWizard() {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(() => searchGuardians(q), 300);
   }, [searchGuardians]);
+
+  const submitGuardianSearch = useCallback(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    if (lastQueryRef.current === guardianSearch.trim() && guardianResults.length > 0) return;
+    return searchGuardians(guardianSearch);
+  }, [guardianSearch, guardianResults.length, searchGuardians]);
 
   const selectedTotal = useMemo(() => {
     if (!debt.items?.length || !selectedDebtIds.size) return 0;
@@ -296,6 +318,7 @@ export default function RepactacionWizard() {
                   type="text"
                   className="w-full border rounded px-2 py-1"
                   value={guardianSearch}
+                  aria-label="Buscar apoderado por nombre, RUN o email"
                   onChange={e => {
                     setGuardianSearch(e.target.value);
                     debouncedSearchGuardians(e.target.value);
