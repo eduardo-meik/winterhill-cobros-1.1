@@ -141,6 +141,17 @@ function buildRemotePayload(options: PDFGenerationOptions): RemotePDFRequest {
   };
 }
 
+async function authHeader(): Promise<Record<string, string>> {
+  try {
+    const { supabase } = await import('./supabase');
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function generatePuppeteerPDFFromHTML(options: PDFGenerationOptions): Promise<Blob> {
   const serviceUrl = (import.meta.env?.VITE_PDF_SERVICE_URL || '').trim() || DEFAULT_PDF_SERVICE_URL;
   const payload = buildRemotePayload(options);
@@ -150,11 +161,14 @@ async function generatePuppeteerPDFFromHTML(options: PDFGenerationOptions): Prom
   try {
     const response = await fetch(serviceUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
       body: JSON.stringify(payload),
       signal: controller?.signal,
     });
 
+    if (response.status === 401) {
+      throw new Error('La sesión expiró. Vuelva a iniciar sesión para generar el PDF.');
+    }
     if (!response.ok) {
       const errorText = await response.text().catch(() => response.statusText);
       throw new Error(`Remote PDF service error: ${response.status} ${errorText}`);

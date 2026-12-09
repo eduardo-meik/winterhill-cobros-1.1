@@ -67,6 +67,29 @@ describe('buildEnrollmentPaymentPlan', () => {
     expect(plan.cuotas[3].due_date).toBe('2025-06-28');
   });
 
+  it('keeps an explicitly provided cuota amount', () => {
+    const plan = buildEnrollmentPaymentPlan({
+      enrollmentYear: 2026,
+      economic: { colegiatura_anual: 1000000, cantidad_cuotas: 10, monto_cuota: 95000, dia_vencimiento: 5 },
+      paymentMethodFlags: { efectivo: true },
+    });
+
+    expect(plan?.cuotas.every((cuota) => cuota.amount === 95000)).toBe(true);
+  });
+
+  it('assigns the remainder to the last installment so cuotas add up to the total', () => {
+    for (const total of [1000000, 999999, 133333, 7]) {
+      const plan = buildEnrollmentPaymentPlan({
+        enrollmentYear: 2026,
+        economic: { colegiatura_anual: total, cantidad_cuotas: 7, dia_vencimiento: 5 },
+        paymentMethodFlags: { pagare: true },
+      });
+
+      const sum = (plan?.cuotas || []).reduce((acc, cuota) => acc + cuota.amount, 0);
+      expect(sum).toBe(total);
+    }
+  });
+
   it('returns null when required fields are missing', () => {
     const plan = buildEnrollmentPaymentPlan({
       enrollmentYear: 2025,

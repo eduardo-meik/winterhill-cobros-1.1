@@ -1,4 +1,5 @@
 import { generatePDFFromHTML, previewPDFBlob, downloadPDFBlob } from './pdfGenerator';
+import { escapeHtml } from '../utils/html';
 
 export interface ReceiptData {
   feeId: string;
@@ -64,7 +65,7 @@ export function buildReceiptEmailHtml(data: ReceiptData): string {
       (r) => `
         <tr>
           <td style="padding: 8px 12px; border: 1px solid #e5e7eb; background:#f9fafb; width: 40%; font-weight: 600;">${r.label}</td>
-          <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${String(r.value)}</td>
+          <td style="padding: 8px 12px; border: 1px solid #e5e7eb;">${escapeHtml(r.value)}</td>
         </tr>`
     )
     .join('');

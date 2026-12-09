@@ -2,36 +2,24 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
-// --- Rate limit helper (fixed window) ---
-async function rateLimitOrReject(req: Request, routeId: string, limit: number, windowSeconds: number) {
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) return null; // Cannot enforce, allow silently
-  const adminClient = createClient(supabaseUrl, serviceKey);
-
-  // Identify subject: prefer authenticated user id else IP
-  const forwarded = req.headers.get("x-forwarded-for") || req.headers.get("X-Forwarded-For") || "";
-  const ip = forwarded.split(",")[0].trim() || req.headers.get("CF-Connecting-IP") || req.headers.get("x-real-ip") || "unknown";
-  // Lightweight user extraction (reuse auth header if present)
-  const authClient = createClient(supabaseUrl, Deno.env.get("SUPABASE_ANON_KEY") || "", {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-  });
-  const { data: userData } = await authClient.auth.getUser();
-  const subject = userData?.user?.id ? `user:${userData.user.id}` : `ip:${ip}`;
-  const key = `${subject}:${routeId}`;
-
-  // Call the SQL function
+async function rateLimitOrReject(
+  adminClient: SupabaseClient,
+  userId: string,
+): Promise<{ allowed: boolean; remaining: number; reset_at: string }> {
   const { data, error } = await adminClient.rpc("check_and_increment_rate_limit", {
-    p_key: key,
-    p_limit: limit,
-    p_window_seconds: windowSeconds,
+    p_key: `user:${userId}:send-email`,
+    p_limit: 30,
+    p_window_seconds: 60,
   });
-  if (error) {
-    console.warn("Rate limit RPC error", error.message);
-    return null; // fail open
+  if (error) throw error;
+
+  const result = Array.isArray(data) && data.length === 1 ? data[0] : data;
+  if (!result || typeof result.allowed !== "boolean" ||
+      !Number.isInteger(result.remaining) || result.remaining < 0 ||
+      typeof result.reset_at !== "string" || !Number.isFinite(Date.parse(result.reset_at))) {
+    throw new Error("Invalid rate limit response");
   }
-  // data shape: { allowed, remaining, reset_at, current_count }
-  return { ...data, key } as any;
+  return { allowed: result.allowed, remaining: result.remaining, reset_at: result.reset_at };
 }
 
 // CORS headers (keep permissive for now; tighten to your domain when ready)
@@ -57,9 +45,32 @@ type RequestBody = {
 };
 
 const EMAIL_REGEX = /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
+const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_TOTAL_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10MB
 const MAX_ATTACHMENTS = 5;
 const BCC_EMAIL = "secretariaadministrativa@winterhillenlinea.cl";
+
+class BodyTooLargeError extends Error {}
+
+async function readJsonBody(req: Request): Promise<unknown> {
+  const reader = req.body?.getReader();
+  if (!reader) throw new SyntaxError("Empty body");
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new BodyTooLargeError();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  text += decoder.decode();
+  return JSON.parse(text);
+}
 
 function base64ByteLength(b64: string): number {
   // Approximate: 3/4 of length minus padding
@@ -71,16 +82,87 @@ function base64ByteLength(b64: string): number {
 }
 
 async function getAuthUser(req: Request, supabaseUrl: string, anonKey: string) {
-  try {
-    const authClient = createClient(supabaseUrl, anonKey, {
-      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    });
-    const { data, error } = await authClient.auth.getUser();
-    if (error) return null;
-    return data.user ?? null;
-  } catch {
-    return null;
+  const authClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data, error } = await authClient.auth.getUser();
+  if (error) {
+    if (error.status && error.status >= 400 && error.status < 500) return null;
+    throw error;
   }
+  return data.user ?? null;
+}
+
+const STAFF_ROLES = new Set(["admin", "asist"]);
+
+async function ownsEnrollmentRecord(
+  adminClient: SupabaseClient,
+  table: "enrollments" | "enrollment_documents",
+  id: string,
+  userId: string,
+): Promise<boolean> {
+  let enrollmentId = id;
+  if (table === "enrollment_documents") {
+    const { data: document, error } = await adminClient
+      .from("enrollment_documents").select("enrollment_id").eq("id", id).maybeSingle();
+    if (error) throw error;
+    enrollmentId = document?.enrollment_id;
+    if (!enrollmentId) return false;
+  }
+
+  const { data: enrollment, error: enrollmentError } = await adminClient
+    .from("enrollments").select("guardian_id").eq("id", enrollmentId).maybeSingle();
+  if (enrollmentError) throw enrollmentError;
+  if (!enrollment?.guardian_id) return false;
+
+  const { data: guardian, error: guardianError } = await adminClient
+    .from("guardians").select("owner_id").eq("id", enrollment.guardian_id).maybeSingle();
+  if (guardianError) throw guardianError;
+  return guardian?.owner_id === userId;
+}
+
+async function authorizeEmail(
+  adminClient: SupabaseClient,
+  userId: string,
+  body: RequestBody,
+): Promise<{ status?: number; error?: string } | null> {
+  const { data: profile, error: profileError } = await adminClient
+    .from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (profileError) throw profileError;
+  const isStaff = STAFF_ROLES.has(String(profile?.role ?? "").trim().toLowerCase());
+
+  const { data: recipient, error: recipientError } = await adminClient
+    .from("guardians").select("id, owner_id").ilike("email", body.to).limit(1).maybeSingle();
+  if (recipientError) throw recipientError;
+  if (!recipient) {
+    return { status: 403, error: "Recipient is not a registered guardian" };
+  }
+  if (!isStaff && recipient.owner_id !== userId) {
+    return { status: 403, error: "Recipient does not belong to the caller" };
+  }
+
+  if (!isStaff) {
+    for (const attachment of body.attachments ?? []) {
+      if ((attachment.type ?? "application/pdf") !== "application/pdf") {
+        return { status: 403, error: "Only PDF attachments are allowed" };
+      }
+    }
+  }
+
+  if (body.related_id && !isStaff) {
+    const { data: fee, error: feeError } = await adminClient
+      .from("fee").select("owner_id").eq("id", body.related_id).maybeSingle();
+    if (feeError) throw feeError;
+    const ownsFee = fee?.owner_id === userId;
+    const ownsRecord = ownsFee
+      || await ownsEnrollmentRecord(adminClient, "enrollments", body.related_id, userId)
+      || await ownsEnrollmentRecord(adminClient, "enrollment_documents", body.related_id, userId);
+    if (!ownsRecord) {
+      return { status: 403, error: "Related record does not belong to the caller" };
+    }
+  }
+
+  return null;
 }
 
 async function sendViaResend(from: string, payload: RequestBody, apiKey: string) {
@@ -190,11 +272,12 @@ Deno.serve(async (req: Request) => {
 
   let body: RequestBody;
   try {
-    body = await req.json();
+    body = await readJsonBody(req) as RequestBody;
   } catch (e) {
-    return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
+    const tooLarge = e instanceof BodyTooLargeError;
+    return new Response(JSON.stringify({ error: tooLarge ? "Request body exceeds 16MB" : "Invalid JSON body" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 400,
+      status: tooLarge ? 413 : 400,
     });
   }
 
@@ -216,9 +299,22 @@ Deno.serve(async (req: Request) => {
       status: 400,
     });
   }
+  if (body.type !== undefined &&
+      !["receipt", "pagare", "other", "comprobante", "prestacion"].includes(body.type)) {
+    return new Response(JSON.stringify({ error: "Invalid email type" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 400,
+    });
+  }
+  if (body.related_id !== undefined && typeof body.related_id !== "string") {
+    return new Response(JSON.stringify({ error: "Invalid related ID" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 400,
+    });
+  }
 
   // Validate attachments
-  if (body.attachments && !Array.isArray(body.attachments)) {
+  if (body.attachments !== undefined && !Array.isArray(body.attachments)) {
     return new Response(JSON.stringify({ error: "'attachments' must be an array" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
@@ -231,6 +327,19 @@ Deno.serve(async (req: Request) => {
     });
   }
   if (body.attachments && body.attachments.length > 0) {
+    for (const attachment of body.attachments) {
+      if (!attachment || typeof attachment.filename !== "string" ||
+          !attachment.filename.trim() || /[\x00-\x1f\x7f]/.test(attachment.filename) ||
+          typeof attachment.content !== "string" || attachment.content.length === 0 ||
+          attachment.content.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.content) ||
+          (attachment.type !== undefined &&
+            (typeof attachment.type !== "string" || /[\x00-\x1f\x7f]/.test(attachment.type)))) {
+        return new Response(JSON.stringify({ error: "Invalid attachment" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 400,
+        });
+      }
+    }
     const totalBytes = body.attachments.reduce((acc, a) => acc + base64ByteLength(a.content || ""), 0);
     if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
       return new Response(JSON.stringify({ error: "Attachments exceed 10MB total size" }), {
@@ -271,9 +380,34 @@ Deno.serve(async (req: Request) => {
 
   const adminClient: SupabaseClient = createClient(supabaseUrl, supabaseServiceKey);
 
-  // Apply simple rate limit: 30 requests per 60s window per user/IP for this endpoint
-  const rl = await rateLimitOrReject(req, "send-email", 30, 60);
-  if (rl && rl.allowed === false) {
+  let user;
+  try {
+    user = await getAuthUser(req, supabaseUrl, supabaseAnonKey);
+  } catch (error) {
+    console.error("Could not verify email sender", error);
+    return new Response(JSON.stringify({ error: "Authentication service unavailable" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 503,
+    });
+  }
+  if (!user) {
+    return new Response(JSON.stringify({ error: "Authentication required" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 401,
+    });
+  }
+
+  let rl;
+  try {
+    rl = await rateLimitOrReject(adminClient, user.id);
+  } catch (error) {
+    console.error("Could not enforce email rate limit", error);
+    return new Response(JSON.stringify({ error: "Rate limit service unavailable" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 503,
+    });
+  }
+  if (!rl.allowed) {
     const resetSeconds = Math.max(0, Math.ceil((new Date(rl.reset_at).getTime() - Date.now()) / 1000));
     return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
       status: 429,
@@ -287,8 +421,23 @@ Deno.serve(async (req: Request) => {
       },
     });
   }
-  const user = await getAuthUser(req, supabaseUrl, supabaseAnonKey);
-  const userId = user?.id ?? null;
+  const userId = user.id;
+
+  try {
+    const denied = await authorizeEmail(adminClient, userId, body);
+    if (denied) {
+      return new Response(JSON.stringify({ error: denied.error }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: denied.status,
+      });
+    }
+  } catch (error) {
+    console.error("Could not authorize email", error);
+    return new Response(JSON.stringify({ error: "Authorization service unavailable" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 503,
+    });
+  }
 
   let providerMessageId: string | undefined;
   let status: "sent" | "failed" = "sent";
@@ -323,7 +472,7 @@ Deno.serve(async (req: Request) => {
     if (t === "receipt" || t === "comprobante") dbType = "receipt";
     else if (t === "pagare" || t === "prestacion") dbType = "pagare";
 
-    await adminClient.from("email_logs").insert({
+    const { error: logError } = await adminClient.from("email_logs").insert({
       type: dbType,
       to_email: body.to,
       related_id: body.related_id ?? null,
@@ -332,6 +481,7 @@ Deno.serve(async (req: Request) => {
       status,
       error: errorMsg,
     });
+    if (logError) console.error("Failed to log email:", logError);
   } catch (logError: any) {
     console.error("Failed to log email:", logError);
     // Continue anyway - logging shouldn't break email sending
@@ -346,10 +496,10 @@ Deno.serve(async (req: Request) => {
 
   return new Response(
     JSON.stringify({ id: providerMessageId, status: "sent" }),
-    { headers: { ...corsHeaders, "Content-Type": "application/json", ...(rl ? {
+    { headers: { ...corsHeaders, "Content-Type": "application/json",
       "RateLimit-Limit": "30",
       "RateLimit-Remaining": String(rl.remaining),
       "RateLimit-Reset": String(Math.floor(new Date(rl.reset_at).getTime() / 1000))
-    } : {}) }, status: 200 }
+    }, status: 200 }
   );
 });

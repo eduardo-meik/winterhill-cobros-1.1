@@ -6,6 +6,9 @@ chromium.setGraphicsMode = false;
 
 const isDev = process.env.NODE_ENV !== 'production' && !process.env.AWS_REGION;
 const DEFAULT_ASSET_BASE = process.env.PDF_ASSET_BASE_URL;
+const MAX_BODY_BYTES = 10 * 1024 * 1024;
+
+class PayloadTooLargeError extends Error {}
 
 export const config = {
   api: {
@@ -47,6 +50,85 @@ type PdfRequestPayload = {
 
 let browserPromise: Promise<Browser> | null = null;
 
+const MAX_ACTIVE = Math.max(1, Number(process.env.PDF_MAX_ACTIVE) || 1);
+const MAX_QUEUE = Math.max(0, Number(process.env.PDF_MAX_QUEUE ?? 5));
+const MAX_PER_USER = Math.max(1, Number(process.env.PDF_MAX_PER_USER) || 2);
+const QUEUE_TIMEOUT_MS = Math.max(1000, Number(process.env.PDF_QUEUE_TIMEOUT_MS) || 30000);
+const PRIVATE_HOST = /^(localhost|.*\.local|127\.|0\.0\.0\.0|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|::1|\[::1\])/i;
+
+let activeRenders = 0;
+const queue: Array<{ userId: string; resolve: (release: () => void) => void; reject: (error: Error) => void; timer: any }> = [];
+const pendingPerUser = new Map<string, number>();
+
+function pendingFor(userId: string): number {
+  return pendingPerUser.get(userId) ?? 0;
+}
+
+function drainQueue() {
+  while (activeRenders < MAX_ACTIVE && queue.length > 0) {
+    const entry = queue.shift()!;
+    clearTimeout(entry.timer);
+    activeRenders += 1;
+    entry.resolve(() => {
+      activeRenders -= 1;
+      pendingPerUser.set(entry.userId, pendingFor(entry.userId) - 1);
+      drainQueue();
+    });
+  }
+}
+
+function acquireSlot(userId: string): Promise<() => void> {
+  if (pendingFor(userId) >= MAX_PER_USER) {
+    return Promise.reject(Object.assign(new Error('per-user limit'), { code: 'PER_USER' }));
+  }
+  if (queue.length >= MAX_QUEUE) {
+    return Promise.reject(Object.assign(new Error('queue full'), { code: 'QUEUE_FULL' }));
+  }
+  return new Promise((resolve, reject) => {
+    const entry = { userId, resolve, reject, timer: null as any };
+    entry.timer = setTimeout(() => {
+      const index = queue.indexOf(entry);
+      if (index >= 0) {
+        queue.splice(index, 1);
+        pendingPerUser.set(userId, pendingFor(userId) - 1);
+      }
+      reject(Object.assign(new Error('queue timeout'), { code: 'TIMEOUT' }));
+    }, QUEUE_TIMEOUT_MS);
+    queue.push(entry);
+    pendingPerUser.set(userId, pendingFor(userId) + 1);
+    drainQueue();
+  });
+}
+
+function isBlockedUrl(rawUrl: string): boolean {
+  if (/^(data|blob|about):/i.test(rawUrl)) return false;
+  if (!/^https?:\/\//i.test(rawUrl)) return true;
+  try {
+    return PRIVATE_HOST.test(new URL(rawUrl).hostname);
+  } catch {
+    return true;
+  }
+}
+
+async function authenticate(authorization?: string): Promise<{ id: string } | null> {
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+  if (!token) return null;
+
+  const staticToken = process.env.PDF_SERVICE_TOKEN;
+  if (staticToken && token === staticToken) return { id: 'service' };
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !anonKey) return null;
+
+  const response = await fetch(`${supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) return null;
+  const user: any = await response.json().catch(() => null);
+  return user?.id ? { id: user.id } : null;
+}
+
 async function getBrowser(): Promise<Browser> {
   if (!browserPromise) {
     if (isDev) {
@@ -72,13 +154,24 @@ async function getBrowser(): Promise<Browser> {
 function readRequestBody(req: VercelRequest): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
+    let size = 0;
+    let tooLarge = false;
 
     req.on('data', (chunk) => {
-      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      if (tooLarge) return;
+      const buffer = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      size += buffer.length;
+      if (size > MAX_BODY_BYTES) {
+        tooLarge = true;
+        chunks.length = 0;
+        reject(new PayloadTooLargeError());
+        return;
+      }
+      chunks.push(buffer);
     });
 
     req.on('end', () => {
-      resolve(Buffer.concat(chunks).toString('utf8'));
+      if (!tooLarge) resolve(Buffer.concat(chunks).toString('utf8'));
     });
 
     req.on('error', (err) => reject(err));
@@ -134,6 +227,15 @@ async function renderPdf(payload: PdfRequestPayload): Promise<Buffer> {
   const page = await browser.newPage();
 
   try {
+    await page.setRequestInterception(true);
+    page.on('request', (request) => {
+      if (isBlockedUrl(request.url())) {
+        request.abort().catch(() => {});
+      } else {
+        request.continue().catch(() => {});
+      }
+    });
+
     const htmlWithBase = injectBaseHref(payload.html, payload.assetBaseUrl);
 
     await page.setContent(htmlWithBase, { waitUntil: 'networkidle0' });
@@ -169,12 +271,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
+  let user;
+  try {
+    user = await authenticate(req.headers?.authorization as string | undefined);
+  } catch (error) {
+    console.error('[render-pdf] Authentication check failed', error);
+    res.status(503).json({ error: 'Authentication service unavailable' });
+    return;
+  }
+  if (!user) {
+    res.status(401).json({ error: 'Authentication required' });
+    return;
+  }
+
   let payload: PdfRequestPayload;
 
   try {
     const raw = await readRequestBody(req);
     payload = raw ? (JSON.parse(raw) as PdfRequestPayload) : ({} as PdfRequestPayload);
   } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      res.status(413).json({ error: 'Request body exceeds 10 MiB' });
+      return;
+    }
     console.error('[render-pdf] Invalid request payload', error);
     res.status(400).json({ error: 'Invalid JSON payload' });
     return;
@@ -182,6 +301,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (!payload?.html || typeof payload.html !== 'string') {
     res.status(400).json({ error: 'Missing html in request body' });
+    return;
+  }
+
+  let release: () => void;
+  try {
+    release = await acquireSlot(user.id);
+  } catch (error: any) {
+    if (error?.code === 'TIMEOUT') {
+      res.status(503).json({ error: 'PDF service is busy, try again later' });
+      return;
+    }
+    res.status(429).json({ error: 'Too many PDF requests' });
     return;
   }
 
@@ -194,5 +325,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (error) {
     console.error('[render-pdf] Failed to render PDF', error);
     res.status(500).json({ error: 'Failed to render PDF' });
+  } finally {
+    release();
   }
 }

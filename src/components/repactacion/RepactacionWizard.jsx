@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
+import { HtmlIframePreview } from '../ui/HtmlIframePreview';
 import toast from 'react-hot-toast';
 import {
   fetchCurrentGuardian,
@@ -17,16 +18,6 @@ import {
 import { generatePDFFromHTML, downloadPDFBlob } from '../../services/pdfGenerator';
 import { supabase } from '../../services/supabase';
 import { isStaffProfile } from '../../constants/roles';
-
-function HtmlIframePreview({ html, height = 600 }) {
-  return (
-    <iframe
-      title="Vista previa repactación"
-      style={{ width: '100%', height, border: 0, background: 'white' }}
-      srcDoc={html || ''}
-    />
-  );
-}
 
 export default function RepactacionWizard() {
   const { user } = useAuth();
@@ -495,7 +486,7 @@ export default function RepactacionWizard() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="border rounded bg-white dark:bg-gray-800 shadow">
-              <HtmlIframePreview html={previewHtml} height={600} />
+              <HtmlIframePreview title="Vista previa repactación" html={previewHtml} height={600} />
             </div>
             <div className="flex gap-3 flex-wrap">
               <Button onClick={handleDownloadPDF}>Descargar PDF</Button>

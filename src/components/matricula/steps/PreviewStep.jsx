@@ -1,27 +1,7 @@
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 import { Card, CardContent, CardHeader } from '../../ui/Card';
 import { Button } from '../../ui/Button';
-
-// Renders full HTML inside an iframe for accurate preview
-function HtmlIframePreview({ html, height = 600 }) {
-  const iframeRef = useRef(null);
-  useEffect(() => {
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-    const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
-    if (!doc) return;
-    doc.open();
-    doc.write(html || '');
-    doc.close();
-  }, [html]);
-  return (
-    <iframe
-      ref={iframeRef}
-      title="Vista previa del documento"
-      style={{ width: '100%', height: `${height}px`, border: '0', background: 'white' }}
-    />
-  );
-}
+import { HtmlIframePreview } from '../../ui/HtmlIframePreview';
 
 /**
  * Step 2: Document preview + PDF download/email/print actions + finalization.
@@ -150,7 +130,7 @@ export function PreviewStep({
                     let currentHtml = previewParts.contractHtml;
                     if (previewParts.selected === 'pagare') currentHtml = previewParts.pagareHtml || previewParts.contractHtml;
                     if (previewParts.selected === 'descuento') currentHtml = previewParts.descuentoHtml || previewParts.contractHtml;
-                    return <HtmlIframePreview html={currentHtml || previewHtml} height={600} />;
+                    return <HtmlIframePreview title="Vista previa del documento" html={currentHtml || previewHtml} height={600} />;
                   })()}
                 </div>
               </div>
