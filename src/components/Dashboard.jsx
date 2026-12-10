@@ -29,8 +29,9 @@ export default function Dashboard() {
     const now = new Date();
     const lastMonth = subMonths(now, 1);
 
-    // Filter fees to the selected academic year
-    const yearFees = fees.filter(f => f.year_academico === academicYear && f.status !== 'cancelled');
+    // Filter fees to the selected academic year. Becas (es_beca) are not debt for
+    // the family, same rule the reports use.
+    const yearFees = fees.filter(f => f.year_academico === academicYear && f.status !== 'cancelled' && f.es_beca !== true);
     if (!yearFees.length) return { activeDebtors: 0, totalDebt: 0, projectedIncome: 0, delinquencyRate: 0, previousDelinquencyRate: 0 };
 
     const activeDebtors = new Set(

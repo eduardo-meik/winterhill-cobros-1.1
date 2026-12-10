@@ -8,7 +8,10 @@ export function DebtorsTable({ academicYear }) {
   const { data: fees = [], isLoading: loading } = useFeesQuery();
 
   const debtors = useMemo(() => {
-    const pendingFees = fees.filter(f => (f.status === 'pending' || f.status === 'overdue') && f.student);
+    // Becas are not debt for the family (client rule), same as the reports.
+    const pendingFees = fees.filter(
+      f => (f.status === 'pending' || f.status === 'overdue') && f.student && f.es_beca !== true
+    );
 
     const debtByStudent = pendingFees.reduce((acc, fee) => {
       const studentId = fee.student.id;
