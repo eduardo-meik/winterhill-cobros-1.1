@@ -178,7 +178,19 @@ Diagnóstico contra el código y correcciones de los cuatro ítems.
 - **Verificado en producción tras el despliegue:** `POST` anónimo → 401; token estático → 200 `%PDF-`; token de sesión real (usuario temporal creado y borrado) → 200 `%PDF-`, lo que confirma que `SUPABASE_URL` y `SUPABASE_ANON_KEY` están bien definidos en Render; `MediaBox` de 595×842 para A4 vertical, 842×595 para A4 horizontal y 612×792 sin `options`, o sea que formato y orientación ya llegan a Puppeteer.
 - **Duplicación pendiente de resolver:** existen tres implementaciones del mismo servicio (el repo `pdf-service`, `pdf-service/index.js` aquí y `api/render-pdf.ts` en Vercel). El endpoint de Vercel no tiene `SUPABASE_URL`/`SUPABASE_ANON_KEY` con esos nombres y responde 401 a todo; el frontend llama directo a Render. Conviene quedarse solo con el repo `pdf-service` y borrar los otros dos, junto con la dependencia de Chromium en Vercel.
 
-## Puerta de salida
+## Pruebas E2E de cierre de sprint — 2026-12-10
+
+Suite de Playwright contra el entorno publicado (`npx playwright test` o `npm run e2e`), 8 pruebas que cubren los cuatro requerimientos del cliente. La sesión de staff se arma con `magiclink` + `verifyOtp` y se inyecta en `localStorage`, igual que el resto de los scripts de `e2e/playwright/`.
+
+- **`playwright.config.cjs`**: apunta a `https://gestion.colegiowinterhill.cl` por defecto (`E2E_BASE_URL` lo cambia), un worker, sin paralelismo porque varias pruebas comparten datos reales.
+- **`e2e/playwright/sprint.spec.cjs`**: sesión, buscador (RUN, orden invertido, sin tildes, dos términos en cualquier orden), tarjeta de estudiantes del apoderado, proceso 2027 y becas como no deuda. Elige los datos desde la base (apoderado con estudiantes, preferentemente con tilde en el apellido) para no depender de datos fijos.
+- **Prueba de becas con control:** siembra una cuota normal y comprueba que mueve `Deuda Total` y `Deudores Activos`; después la misma cuota con `es_beca = true` y comprueba que no los mueve. Sin el control, la prueba pasaría aunque la cuota nunca se hubiera cargado. Las cuotas sembradas se marcan con `notes = 'E2E-BECA-SEED'` y se borran al inicio y al final.
+- **Dos bugs encontrados y corregidos:**
+  - `list_guardian_students` fallaba en producción con `structure of query does not match function result type`: `cursos.nom_curso` es `varchar` y `coalesce(varchar, text)` devuelve `varchar`, que no coincide con el `text` declarado en `RETURNS TABLE`. PL/pgSQL exige coincidencia exacta en `RETURN QUERY`, y las pruebas SQL de la etapa anterior corrían sobre un esquema donde esa columna era `text`. Corregido con un cast explícito en `20261210120000_fix_list_guardian_students_types.sql`, aplicado en producción. **El ítem 1 del cliente estaba roto en producción hasta este parche.**
+  - El Dashboard y `Top Deudores` contaban las cuotas `es_beca` como deuda: la regla del cliente solo se aplicaba en Reportes. Corregido en `Dashboard.jsx` y `DebtorsTable.jsx`.
+- **Despliegue:** `npm run build`, 61 pruebas de Jest y las 8 de Playwright en verde. El proyecto de Vercel tiene `Production Branch = stable`, así que los push a `main` solo generan *preview* y hay que promover el despliegue a mano. `stable` comparte ancestro con `main` pero tiene un commit propio (`3d39c78`, de junio 2025), por lo que no se puede avanzar en fast-forward. Recomendación: cambiar la Production Branch a `main` en Vercel para que cada merge despliegue solo.
+
+
 
 1. No ejecutar cambios de datos hasta completar E0-1 y revisar las excepciones de E0-2.
 2. No desplegar cambios de matrícula/cobros hasta cerrar los P0 y probar las reglas de autorización.
