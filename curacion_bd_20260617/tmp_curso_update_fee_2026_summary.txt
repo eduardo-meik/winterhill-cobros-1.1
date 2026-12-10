@@ -1,0 +1,3 @@
+Filas leidas CSV: 434
+RUT unicos: 434
+Archivo SQL: curacion_bd_20260617\tmp_curso_update_fee_2026.sql

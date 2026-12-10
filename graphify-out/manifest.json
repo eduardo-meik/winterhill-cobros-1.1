@@ -1,0 +1,1142 @@
+{
+  "src/App.jsx": {
+    "mtime": 1783371843.9930208,
+    "seen": 1796816926.6290646,
+    "ast_hash": "a0a7b28f5f51587d0dcd47a4bcc1cfa0",
+    "semantic_hash": "a0a7b28f5f51587d0dcd47a4bcc1cfa0"
+  },
+  "src/__tests__/guardianRedirect.test.tsx": {
+    "mtime": 1772890253.172409,
+    "seen": 1796816926.6290698,
+    "ast_hash": "511944b8e15967b69c35a937b6175b2a",
+    "semantic_hash": "511944b8e15967b69c35a937b6175b2a"
+  },
+  "src/components/Dashboard.jsx": {
+    "mtime": 1783371843.9940207,
+    "seen": 1796816926.6290717,
+    "ast_hash": "6391201933e45cdf22c095066f6a5e24",
+    "semantic_hash": "6391201933e45cdf22c095066f6a5e24"
+  },
+  "src/components/Icons.jsx": {
+    "mtime": 1772890253.1734087,
+    "seen": 1796816926.6290724,
+    "ast_hash": "7b937082324ef9859e56327a33b6b362",
+    "semantic_hash": "7b937082324ef9859e56327a33b6b362"
+  },
+  "src/components/Sidebar.jsx": {
+    "mtime": 1783371843.99502,
+    "seen": 1796816926.6290736,
+    "ast_hash": "1b7375337b74a028077dabf7adca1635",
+    "semantic_hash": "1b7375337b74a028077dabf7adca1635"
+  },
+  "src/components/assistant/AssistantPage.jsx": {
+    "mtime": 1771797591.7648897,
+    "seen": 1796816926.6290743,
+    "ast_hash": "7cc4dba12d06efed0bb535135dcab333",
+    "semantic_hash": "7cc4dba12d06efed0bb535135dcab333"
+  },
+  "src/components/auth/GoogleAuthButton.test.tsx": {
+    "mtime": 1772890253.1744082,
+    "seen": 1796816926.6290753,
+    "ast_hash": "37159e5250016f2f3deec0fe6d2238b3",
+    "semantic_hash": "37159e5250016f2f3deec0fe6d2238b3"
+  },
+  "src/components/auth/GoogleAuthButton.tsx": {
+    "mtime": 1772890253.175409,
+    "seen": 1796816926.629076,
+    "ast_hash": "0413199c71d366f65b912204185f869b",
+    "semantic_hash": "0413199c71d366f65b912204185f869b"
+  },
+  "src/components/auth/ProtectedRoute.tsx": {
+    "mtime": 1771797591.767102,
+    "seen": 1796816926.6290765,
+    "ast_hash": "a76abecb631d0fe8d2db08d91d2f7833",
+    "semantic_hash": "a76abecb631d0fe8d2db08d91d2f7833"
+  },
+  "src/components/auth/StaffRoute.tsx": {
+    "mtime": 1772890253.175409,
+    "seen": 1796816926.6290772,
+    "ast_hash": "2001f638d2c999d06795ace7ba331d89",
+    "semantic_hash": "2001f638d2c999d06795ace7ba331d89"
+  },
+  "src/components/dashboard/DebtorsTable.jsx": {
+    "mtime": 1772890253.1769605,
+    "seen": 1796816926.6290777,
+    "ast_hash": "17bdf54d31c6af8e816563257f97223a",
+    "semantic_hash": "17bdf54d31c6af8e816563257f97223a"
+  },
+  "src/components/dashboard/StatCard.jsx": {
+    "mtime": 1771797591.7681007,
+    "seen": 1796816926.6290786,
+    "ast_hash": "8a84e7466d0bd93a42563155a87e6a0b",
+    "semantic_hash": "8a84e7466d0bd93a42563155a87e6a0b"
+  },
+  "src/components/dashboard/graphs/DebtDistributionChart.jsx": {
+    "mtime": 1772890253.1774757,
+    "seen": 1796816926.629079,
+    "ast_hash": "835b149979bbf3dfac3f8ba5fa99df31",
+    "semantic_hash": "835b149979bbf3dfac3f8ba5fa99df31"
+  },
+  "src/components/dashboard/graphs/DebtTrendChart.jsx": {
+    "mtime": 1772890253.1779954,
+    "seen": 1796816926.6290798,
+    "ast_hash": "c261c5eb6ddb6583358133aa6b579f6c",
+    "semantic_hash": "c261c5eb6ddb6583358133aa6b579f6c"
+  },
+  "src/components/dashboard/graphs/PaymentProjectionChart.jsx": {
+    "mtime": 1772890253.1790318,
+    "seen": 1796816926.6290805,
+    "ast_hash": "6afa35fbb51a536a07571a73a480734c",
+    "semantic_hash": "6afa35fbb51a536a07571a73a480734c"
+  },
+  "src/components/dashboard/graphs/YearComparisonChart.jsx": {
+    "mtime": 1772891137.7733464,
+    "seen": 1796816926.6290812,
+    "ast_hash": "0a8d261123730709d4afeb92a78b4c0d",
+    "semantic_hash": "0a8d261123730709d4afeb92a78b4c0d"
+  },
+  "src/components/debug/EnvTest.tsx": {
+    "mtime": 1772890253.180076,
+    "seen": 1796816926.6290822,
+    "ast_hash": "70b9408daa98c2d91f8bc3145b5b4f9f",
+    "semantic_hash": "70b9408daa98c2d91f8bc3145b5b4f9f"
+  },
+  "src/components/debug/GoogleAuthDebug.tsx": {
+    "mtime": 1772890253.180076,
+    "seen": 1796816926.6290827,
+    "ast_hash": "f9fa61313373f10498c3c64592c42dee",
+    "semantic_hash": "f9fa61313373f10498c3c64592c42dee"
+  },
+  "src/components/debug/ProductionEnvCheck.tsx": {
+    "mtime": 1772890253.180593,
+    "seen": 1796816926.6290832,
+    "ast_hash": "db4aa41bbcf247fbf9984f92096bc337",
+    "semantic_hash": "db4aa41bbcf247fbf9984f92096bc337"
+  },
+  "src/components/debug/VercelEnvDiagnostic.tsx": {
+    "mtime": 1771797591.7711015,
+    "seen": 1796816926.6290839,
+    "ast_hash": "14726d24d1f9954d0254ab7a5ce91974",
+    "semantic_hash": "14726d24d1f9954d0254ab7a5ce91974"
+  },
+  "src/components/guardian-portal/AlertBanner.tsx": {
+    "mtime": 1772890253.1811101,
+    "seen": 1796816926.6290846,
+    "ast_hash": "238b537ed9d13f38ef9938edc7cce729",
+    "semantic_hash": "238b537ed9d13f38ef9938edc7cce729"
+  },
+  "src/components/guardian-portal/EnrollmentStatusCard.tsx": {
+    "mtime": 1772890253.1816282,
+    "seen": 1796816926.6290853,
+    "ast_hash": "8431a03120affdba87320bbdaf497b4e",
+    "semantic_hash": "8431a03120affdba87320bbdaf497b4e"
+  },
+  "src/components/guardian-portal/FeeSummary.tsx": {
+    "mtime": 1772890253.182144,
+    "seen": 1796816926.6290865,
+    "ast_hash": "8eab283d5bdb9306ad623cdb1c33682e",
+    "semantic_hash": "8eab283d5bdb9306ad623cdb1c33682e"
+  },
+  "src/components/guardian-portal/FeeTable.tsx": {
+    "mtime": 1772890253.1826625,
+    "seen": 1796816926.629087,
+    "ast_hash": "ac5c1c94279c516de621d6bb515bd042",
+    "semantic_hash": "ac5c1c94279c516de621d6bb515bd042"
+  },
+  "src/components/guardian-portal/GuardianCompletionNotice.tsx": {
+    "mtime": 1772890253.183179,
+    "seen": 1796816926.6290877,
+    "ast_hash": "1342d25d584a99ee43ec9a0992979373",
+    "semantic_hash": "1342d25d584a99ee43ec9a0992979373"
+  },
+  "src/components/guardian-portal/IntakeStatusCard.tsx": {
+    "mtime": 1772890253.183179,
+    "seen": 1796816926.6290882,
+    "ast_hash": "038923f5c2cd0e10ec3745d05c4ce111",
+    "semantic_hash": "038923f5c2cd0e10ec3745d05c4ce111"
+  },
+  "src/components/guardian-portal/PaymentHistory.tsx": {
+    "mtime": 1772890253.1836946,
+    "seen": 1796816926.629089,
+    "ast_hash": "d1e1edc739359b5f35ce71c89108cb7c",
+    "semantic_hash": "d1e1edc739359b5f35ce71c89108cb7c"
+  },
+  "src/components/guardian-portal/PaymentStatusCard.tsx": {
+    "mtime": 1772890253.184212,
+    "seen": 1796816926.6290896,
+    "ast_hash": "e49b777629f735128eadb312af598dd6",
+    "semantic_hash": "e49b777629f735128eadb312af598dd6"
+  },
+  "src/components/guardian-portal/StatusCard.tsx": {
+    "mtime": 1772890253.184212,
+    "seen": 1796816926.62909,
+    "ast_hash": "953eeb320340add8f71fd0bf823abccc",
+    "semantic_hash": "953eeb320340add8f71fd0bf823abccc"
+  },
+  "src/components/guardian-portal/StudentCard.tsx": {
+    "mtime": 1772890253.1847308,
+    "seen": 1796816926.6290908,
+    "ast_hash": "0c7f2c2c01d15c953cb5042e7c18ae32",
+    "semantic_hash": "0c7f2c2c01d15c953cb5042e7c18ae32"
+  },
+  "src/components/guardian-portal/index.ts": {
+    "mtime": 1772890253.1852503,
+    "seen": 1796816926.6290913,
+    "ast_hash": "a55d6ff9b5bafb511afaa27cb20555b3",
+    "semantic_hash": "a55d6ff9b5bafb511afaa27cb20555b3"
+  },
+  "src/components/guardians/GuardianDetailsModal.jsx": {
+    "mtime": 1772890253.186804,
+    "seen": 1796816926.6290917,
+    "ast_hash": "0e556f4e353c3c4679d861a112d9b04b",
+    "semantic_hash": "0e556f4e353c3c4679d861a112d9b04b"
+  },
+  "src/components/guardians/GuardianFormModal.jsx": {
+    "mtime": 1772890253.187322,
+    "seen": 1796816926.6290925,
+    "ast_hash": "67ad9dd6d42cfb3451e697e7dad18731",
+    "semantic_hash": "67ad9dd6d42cfb3451e697e7dad18731"
+  },
+  "src/components/guardians/GuardiansPage.jsx": {
+    "mtime": 1783371843.99702,
+    "seen": 1796816926.629093,
+    "ast_hash": "989a22c8ef65d9b381ae3ab8e60a9e1b",
+    "semantic_hash": "989a22c8ef65d9b381ae3ab8e60a9e1b"
+  },
+  "src/components/guardians/GuardiansTable.jsx": {
+    "mtime": 1772890253.187842,
+    "seen": 1796816926.6290934,
+    "ast_hash": "6b1fbe885f4c3ff4e5bdcdd923d59d6b",
+    "semantic_hash": "6b1fbe885f4c3ff4e5bdcdd923d59d6b"
+  },
+  "src/components/guardians/SearchBar.jsx": {
+    "mtime": 1771797591.773101,
+    "seen": 1796816926.6290941,
+    "ast_hash": "e6be90d6e052d0d2aa8154e68fda2d0a",
+    "semantic_hash": "e6be90d6e052d0d2aa8154e68fda2d0a"
+  },
+  "src/components/guardians/StudentMultiSelect.jsx": {
+    "mtime": 1772890253.1888473,
+    "seen": 1796816926.6290946,
+    "ast_hash": "b8ecaf004864118e37fbe82c48b7b65c",
+    "semantic_hash": "b8ecaf004864118e37fbe82c48b7b65c"
+  },
+  "src/components/help/HelpPage.jsx": {
+    "mtime": 1783371843.9980197,
+    "seen": 1796816926.629095,
+    "ast_hash": "5655d45983d1f300459bdb890a973903",
+    "semantic_hash": "5655d45983d1f300459bdb890a973903"
+  },
+  "src/components/layouts/MainLayout.tsx": {
+    "mtime": 1772890253.1898477,
+    "seen": 1796816926.6290958,
+    "ast_hash": "25482df9c00e1cc15843417ae735daa2",
+    "semantic_hash": "25482df9c00e1cc15843417ae735daa2"
+  },
+  "src/components/matricula/ChequeDataModal.jsx": {
+    "mtime": 1772890253.1898477,
+    "seen": 1796816926.6290965,
+    "ast_hash": "2e4a02bbb16193a364857d4680367c7e",
+    "semantic_hash": "2e4a02bbb16193a364857d4680367c7e"
+  },
+  "src/components/matricula/ChequesDataModal.jsx": {
+    "mtime": 1772890253.190848,
+    "seen": 1796816926.629097,
+    "ast_hash": "f30b9407fbc2d9a7e4808a2e797a54be",
+    "semantic_hash": "f30b9407fbc2d9a7e4808a2e797a54be"
+  },
+  "src/components/matricula/EnrollmentDashboard.jsx": {
+    "mtime": 1772890253.1918473,
+    "seen": 1796816926.6290975,
+    "ast_hash": "2ff1aa14c17cc83b6242813864a30f6c",
+    "semantic_hash": "2ff1aa14c17cc83b6242813864a30f6c"
+  },
+  "src/components/matricula/FinalizeEnrollmentModal.jsx": {
+    "mtime": 1772890253.1918473,
+    "seen": 1796816926.629098,
+    "ast_hash": "a23f0113c0304d927ffbbce08d695b15",
+    "semantic_hash": "a23f0113c0304d927ffbbce08d695b15"
+  },
+  "src/components/matricula/GlobalEnrollmentsTable.jsx": {
+    "mtime": 1772890253.1918473,
+    "seen": 1796816926.629099,
+    "ast_hash": "468293be666698c2956bc9e8bfb2c4bb",
+    "semantic_hash": "468293be666698c2956bc9e8bfb2c4bb"
+  },
+  "src/components/matricula/MatriculaWizard.jsx": {
+    "mtime": 1783371843.9990206,
+    "seen": 1796816926.6290996,
+    "ast_hash": "f7e0e888f0654a44c28d5e0fbc391a7f",
+    "semantic_hash": "f7e0e888f0654a44c28d5e0fbc391a7f"
+  },
+  "src/components/matricula/__tests__/MatriculaWizard.test.jsx": {
+    "mtime": 1772890253.1939187,
+    "seen": 1796816926.6291,
+    "ast_hash": "4feca0b3fba484ee6d36dd4e00f5989b",
+    "semantic_hash": "4feca0b3fba484ee6d36dd4e00f5989b"
+  },
+  "src/components/matricula/steps/DebtGatingBanner.jsx": {
+    "mtime": 1772890253.1949246,
+    "seen": 1796816926.6291008,
+    "ast_hash": "7c5e95e9b6db4f856bdd9860b814bb68",
+    "semantic_hash": "7c5e95e9b6db4f856bdd9860b814bb68"
+  },
+  "src/components/matricula/steps/EconomicDataStep.jsx": {
+    "mtime": 1772890253.1959238,
+    "seen": 1796816926.6291013,
+    "ast_hash": "3fa1375adcaae4607ad6948ca5468d4e",
+    "semantic_hash": "3fa1375adcaae4607ad6948ca5468d4e"
+  },
+  "src/components/matricula/steps/PreviewStep.jsx": {
+    "mtime": 1772890253.1959238,
+    "seen": 1796816926.6291018,
+    "ast_hash": "c09401205faa2fae6456ca7665811d32",
+    "semantic_hash": "c09401205faa2fae6456ca7665811d32"
+  },
+  "src/components/matricula/steps/StudentSelectionStep.jsx": {
+    "mtime": 1772890253.1969256,
+    "seen": 1796816926.6291022,
+    "ast_hash": "e22fef4dbf41e0b37f24270d3aac3417",
+    "semantic_hash": "e22fef4dbf41e0b37f24270d3aac3417"
+  },
+  "src/components/matricula/steps/index.js": {
+    "mtime": 1772890253.1969256,
+    "seen": 1796816926.6291032,
+    "ast_hash": "c5b70cd8ec938df7b6816bea0b540b54",
+    "semantic_hash": "c5b70cd8ec938df7b6816bea0b540b54"
+  },
+  "src/components/payments/DateRangePicker.jsx": {
+    "mtime": 1772890253.1979246,
+    "seen": 1796816926.629104,
+    "ast_hash": "d870ea5ae5db19e1c6df8be5265e19d9",
+    "semantic_hash": "d870ea5ae5db19e1c6df8be5265e19d9"
+  },
+  "src/components/payments/PaymentDetailsModal.jsx": {
+    "mtime": 1783371844.0000193,
+    "seen": 1796816926.6291046,
+    "ast_hash": "56e43fb89cdf7cc0c17b25473271f61f",
+    "semantic_hash": "56e43fb89cdf7cc0c17b25473271f61f"
+  },
+  "src/components/payments/PaymentDetailsModal.test.jsx": {
+    "mtime": 1783371844.0010202,
+    "seen": 1796816926.629105,
+    "ast_hash": "6ee0d67b00366b235d2d242bbd243791",
+    "semantic_hash": "6ee0d67b00366b235d2d242bbd243791"
+  },
+  "src/components/payments/PaymentsFilters.jsx": {
+    "mtime": 1783371844.0020196,
+    "seen": 1796816926.6291058,
+    "ast_hash": "9b59a891850a5cfacb95d6d2f7e0c436",
+    "semantic_hash": "9b59a891850a5cfacb95d6d2f7e0c436"
+  },
+  "src/components/payments/PaymentsPage.jsx": {
+    "mtime": 1783373876.8127642,
+    "seen": 1796816926.6291065,
+    "ast_hash": "8e5904fafd6a1b68f86df4ee88ad1b3a",
+    "semantic_hash": "8e5904fafd6a1b68f86df4ee88ad1b3a"
+  },
+  "src/components/payments/PaymentsTable.jsx": {
+    "mtime": 1772894736.6314979,
+    "seen": 1796816926.629107,
+    "ast_hash": "3304b618daf82b446a01e31e040a914b",
+    "semantic_hash": "3304b618daf82b446a01e31e040a914b"
+  },
+  "src/components/payments/RegisterPaymentModal.jsx": {
+    "mtime": 1783371844.0040197,
+    "seen": 1796816926.6291075,
+    "ast_hash": "6ed494719862d19b5673cb30c0717bfc",
+    "semantic_hash": "6ed494719862d19b5673cb30c0717bfc"
+  },
+  "src/components/payments/StudentFeesModal.jsx": {
+    "mtime": 1783371844.005022,
+    "seen": 1796816926.6291082,
+    "ast_hash": "c2b9c5ee6117b98f8b4a786b0137b84c",
+    "semantic_hash": "c2b9c5ee6117b98f8b4a786b0137b84c"
+  },
+  "src/components/payments/StudentSelect.jsx": {
+    "mtime": 1772890253.2009244,
+    "seen": 1796816926.6291087,
+    "ast_hash": "988ffec0cd32ff4ea57f9635e2dd347e",
+    "semantic_hash": "988ffec0cd32ff4ea57f9635e2dd347e"
+  },
+  "src/components/permissions/PaymentActionsComponent.tsx": {
+    "mtime": 1772890253.2019255,
+    "seen": 1796816926.6291091,
+    "ast_hash": "3809c6d55b50b97113166c2d3643307f",
+    "semantic_hash": "3809c6d55b50b97113166c2d3643307f"
+  },
+  "src/components/profile/ProfilePage.jsx": {
+    "mtime": 1772890253.2029243,
+    "seen": 1796816926.6291099,
+    "ast_hash": "266c5c6e5de6212a10f80fd12990e83a",
+    "semantic_hash": "266c5c6e5de6212a10f80fd12990e83a"
+  },
+  "src/components/promotion/PromotionTool.jsx": {
+    "mtime": 1772890253.2029243,
+    "seen": 1796816926.6291103,
+    "ast_hash": "67ad870a353437718fdd0779abd5892d",
+    "semantic_hash": "67ad870a353437718fdd0779abd5892d"
+  },
+  "src/components/repactacion/RepactacionWizard.jsx": {
+    "mtime": 1772890253.2044277,
+    "seen": 1796816926.629111,
+    "ast_hash": "a6e4f69a38554b6fa39cdfe2cd30a1a4",
+    "semantic_hash": "a6e4f69a38554b6fa39cdfe2cd30a1a4"
+  },
+  "src/components/reporting/DateRangePicker.jsx": {
+    "mtime": 1771797591.7781043,
+    "seen": 1796816926.6291118,
+    "ast_hash": "d07e13a7c6b57a25a163bf17f84e0075",
+    "semantic_hash": "d07e13a7c6b57a25a163bf17f84e0075"
+  },
+  "src/components/reporting/PDFReport.jsx": {
+    "mtime": 1772890253.2054334,
+    "seen": 1796816926.6291122,
+    "ast_hash": "557455a9d62c80720a616ca5295a724b",
+    "semantic_hash": "557455a9d62c80720a616ca5295a724b"
+  },
+  "src/components/reporting/ReportFilters.jsx": {
+    "mtime": 1783371844.0064075,
+    "seen": 1796816926.6291127,
+    "ast_hash": "04cc4609a37754a29a521e74fadae6fa",
+    "semantic_hash": "04cc4609a37754a29a521e74fadae6fa"
+  },
+  "src/components/reporting/ReportingPage.jsx": {
+    "mtime": 1783371844.0074134,
+    "seen": 1796816926.6291137,
+    "ast_hash": "198f3b2da6b8a5e695a52daf9f51fffd",
+    "semantic_hash": "198f3b2da6b8a5e695a52daf9f51fffd"
+  },
+  "src/components/reporting/graphs/PaymentMethodsChart.jsx": {
+    "mtime": 1771797591.7801008,
+    "seen": 1796816926.6291142,
+    "ast_hash": "ea030de0afe1c03252eb2579d186b468",
+    "semantic_hash": "ea030de0afe1c03252eb2579d186b468"
+  },
+  "src/components/reporting/graphs/PaymentStatusChart.jsx": {
+    "mtime": 1771797591.7801008,
+    "seen": 1796816926.6291146,
+    "ast_hash": "931558e6097ca011ce4877b8a574939a",
+    "semantic_hash": "931558e6097ca011ce4877b8a574939a"
+  },
+  "src/components/reporting/graphs/PaymentsOverview.jsx": {
+    "mtime": 1771797591.7811086,
+    "seen": 1796816926.6291153,
+    "ast_hash": "82731181afa7e7f32e6362ab08779d26",
+    "semantic_hash": "82731181afa7e7f32e6362ab08779d26"
+  },
+  "src/components/reporting/tables/GuardianReportTable.jsx": {
+    "mtime": 1772890253.208012,
+    "seen": 1796816926.6291158,
+    "ast_hash": "b4d33742879b7f7a8fa4e07bab7ce6ac",
+    "semantic_hash": "b4d33742879b7f7a8fa4e07bab7ce6ac"
+  },
+  "src/components/reporting/tables/PaymentsTable.jsx": {
+    "mtime": 1772890253.208012,
+    "seen": 1796816926.6291165,
+    "ast_hash": "c091aae085460b120b5df17f43645f3a",
+    "semantic_hash": "c091aae085460b120b5df17f43645f3a"
+  },
+  "src/components/reporting/tables/PreMatriculadosReportTable.jsx": {
+    "mtime": 1772890253.209017,
+    "seen": 1796816926.629117,
+    "ast_hash": "7fa10bbd65b5e77375d63abdf98fbd44",
+    "semantic_hash": "7fa10bbd65b5e77375d63abdf98fbd44"
+  },
+  "src/components/reporting/tables/StudentReportTable.jsx": {
+    "mtime": 1772890253.209017,
+    "seen": 1796816926.6291177,
+    "ast_hash": "9a01a55c0f4baa5c11a0732fc3263264",
+    "semantic_hash": "9a01a55c0f4baa5c11a0732fc3263264"
+  },
+  "src/components/reports/LibroMatriculaReport.tsx": {
+    "mtime": 1772890253.2100163,
+    "seen": 1796816926.6291182,
+    "ast_hash": "89644e060a5e7e115beffde517071d95",
+    "semantic_hash": "89644e060a5e7e115beffde517071d95"
+  },
+  "src/components/settings/SettingsPage.jsx": {
+    "mtime": 1771797591.782653,
+    "seen": 1796816926.629119,
+    "ast_hash": "2c1bece06d156fb15ff65238538c601a",
+    "semantic_hash": "2c1bece06d156fb15ff65238538c601a"
+  },
+  "src/components/settings/sections/BillingSettings.jsx": {
+    "mtime": 1772890253.2100163,
+    "seen": 1796816926.6291194,
+    "ast_hash": "4b43690cb63506e14f78a84217d031d7",
+    "semantic_hash": "4b43690cb63506e14f78a84217d031d7"
+  },
+  "src/components/settings/sections/GeneralSettings.jsx": {
+    "mtime": 1771797591.783659,
+    "seen": 1796816926.6291203,
+    "ast_hash": "8fea344b0705c293daf9411df76a7363",
+    "semantic_hash": "8fea344b0705c293daf9411df76a7363"
+  },
+  "src/components/settings/sections/IntegrationSettings.jsx": {
+    "mtime": 1771797591.783659,
+    "seen": 1796816926.629121,
+    "ast_hash": "8e395d019e54dafcb7a3090659f682aa",
+    "semantic_hash": "8e395d019e54dafcb7a3090659f682aa"
+  },
+  "src/components/settings/sections/SecuritySettings.jsx": {
+    "mtime": 1771797591.7846575,
+    "seen": 1796816926.6291213,
+    "ast_hash": "1cd67a9cab8eb3ce885181d5dc89d9c0",
+    "semantic_hash": "1cd67a9cab8eb3ce885181d5dc89d9c0"
+  },
+  "src/components/students/GuardianMultiSelect.jsx": {
+    "mtime": 1771797591.7846575,
+    "seen": 1796816926.629122,
+    "ast_hash": "5640caeb63a7b6f4b5b4e8d0094af253",
+    "semantic_hash": "5640caeb63a7b6f4b5b4e8d0094af253"
+  },
+  "src/components/students/SearchBar.jsx": {
+    "mtime": 1771797591.785658,
+    "seen": 1796816926.6291225,
+    "ast_hash": "f58bc470bf53abf1ed8eaa4e1c20fcd2",
+    "semantic_hash": "f58bc470bf53abf1ed8eaa4e1c20fcd2"
+  },
+  "src/components/students/StudentDetailsModal.jsx": {
+    "mtime": 1783371844.0084133,
+    "seen": 1796816926.629123,
+    "ast_hash": "c6f8494f6b0e0f03d7c6befa82053397",
+    "semantic_hash": "c6f8494f6b0e0f03d7c6befa82053397"
+  },
+  "src/components/students/StudentFormModal.jsx": {
+    "mtime": 1783371844.009416,
+    "seen": 1796816926.6291237,
+    "ast_hash": "59d2e50987622975c90c22c4e61f1c22",
+    "semantic_hash": "59d2e50987622975c90c22c4e61f1c22"
+  },
+  "src/components/students/StudentsPage.jsx": {
+    "mtime": 1783371844.0104146,
+    "seen": 1796816926.6291244,
+    "ast_hash": "5062e1bca2cde0013bf8b2dea4694ee5",
+    "semantic_hash": "5062e1bca2cde0013bf8b2dea4694ee5"
+  },
+  "src/components/students/StudentsTable.jsx": {
+    "mtime": 1772890253.2130177,
+    "seen": 1796816926.6291254,
+    "ast_hash": "8096ccb0e360bb7736d1c9b6c5164b99",
+    "semantic_hash": "8096ccb0e360bb7736d1c9b6c5164b99"
+  },
+  "src/components/ui/ActiveFiltersBar.jsx": {
+    "mtime": 1783371844.0114138,
+    "seen": 1796816926.629126,
+    "ast_hash": "90cbe6c1431d84d7027aab7aaca88efe",
+    "semantic_hash": "90cbe6c1431d84d7027aab7aaca88efe"
+  },
+  "src/components/ui/Breadcrumbs.jsx": {
+    "mtime": 1783371844.0124598,
+    "seen": 1796816926.6291265,
+    "ast_hash": "aacead8da15d1d685cd3da1b87a61278",
+    "semantic_hash": "aacead8da15d1d685cd3da1b87a61278"
+  },
+  "src/components/ui/Button.jsx": {
+    "mtime": 1772890253.2140167,
+    "seen": 1796816926.6291273,
+    "ast_hash": "2aa61b5faedfcb919321728f89f2f5be",
+    "semantic_hash": "2aa61b5faedfcb919321728f89f2f5be"
+  },
+  "src/components/ui/Card.jsx": {
+    "mtime": 1771797591.787657,
+    "seen": 1796816926.6291277,
+    "ast_hash": "03bef8751e474d2a7f5a788f55c678a7",
+    "semantic_hash": "03bef8751e474d2a7f5a788f55c678a7"
+  },
+  "src/components/ui/ConfirmDialog.jsx": {
+    "mtime": 1772890253.2140167,
+    "seen": 1796816926.6291282,
+    "ast_hash": "25a349d44a4981a6ae311a7ae173733c",
+    "semantic_hash": "25a349d44a4981a6ae311a7ae173733c"
+  },
+  "src/components/ui/EmptyState.jsx": {
+    "mtime": 1772890253.2140167,
+    "seen": 1796816926.6291287,
+    "ast_hash": "294e2c26a25135a7e4e514b95bbec15a",
+    "semantic_hash": "294e2c26a25135a7e4e514b95bbec15a"
+  },
+  "src/components/ui/ErrorBoundary.jsx": {
+    "mtime": 1772890253.2160163,
+    "seen": 1796816926.6291294,
+    "ast_hash": "3650c9601c73fab1cd92845440bc051d",
+    "semantic_hash": "3650c9601c73fab1cd92845440bc051d"
+  },
+  "src/components/ui/FieldError.jsx": {
+    "mtime": 1772890253.2160163,
+    "seen": 1796816926.62913,
+    "ast_hash": "c4f64ec44bdcb297bf9e21e748f6067c",
+    "semantic_hash": "c4f64ec44bdcb297bf9e21e748f6067c"
+  },
+  "src/components/ui/Header.jsx": {
+    "mtime": 1783371844.013414,
+    "seen": 1796816926.6291308,
+    "ast_hash": "ad8dfd4f2678086f14b39385065df4fc",
+    "semantic_hash": "ad8dfd4f2678086f14b39385065df4fc"
+  },
+  "src/components/ui/MobileMenu.jsx": {
+    "mtime": 1772890253.2170167,
+    "seen": 1796816926.6291313,
+    "ast_hash": "e18ea3d0add21428b333da259a9d3c46",
+    "semantic_hash": "e18ea3d0add21428b333da259a9d3c46"
+  },
+  "src/components/ui/Pagination.jsx": {
+    "mtime": 1771797591.7886565,
+    "seen": 1796816926.6291318,
+    "ast_hash": "c6c7745ca173870a84d18b361345a044",
+    "semantic_hash": "c6c7745ca173870a84d18b361345a044"
+  },
+  "src/components/ui/Skeleton.jsx": {
+    "mtime": 1772890253.2180173,
+    "seen": 1796816926.6291323,
+    "ast_hash": "f1d6530321567a4040a003dc8cc1b451",
+    "semantic_hash": "f1d6530321567a4040a003dc8cc1b451"
+  },
+  "src/components/ui/Spinner.jsx": {
+    "mtime": 1772890253.2180173,
+    "seen": 1796816926.629133,
+    "ast_hash": "921bdf9e1986d7b132281887b5510bc5",
+    "semantic_hash": "921bdf9e1986d7b132281887b5510bc5"
+  },
+  "src/components/ui/TableContainer.jsx": {
+    "mtime": 1771797591.789658,
+    "seen": 1796816926.6291335,
+    "ast_hash": "1463b5c37ae332777c114ed975788075",
+    "semantic_hash": "1463b5c37ae332777c114ed975788075"
+  },
+  "src/components/ui/TableHeader.jsx": {
+    "mtime": 1771797591.789658,
+    "seen": 1796816926.6291342,
+    "ast_hash": "30fc89fa9e10c393ee94404f567ba17a",
+    "semantic_hash": "30fc89fa9e10c393ee94404f567ba17a"
+  },
+  "src/components/ui/Tabs.jsx": {
+    "mtime": 1771797591.789658,
+    "seen": 1796816926.6291347,
+    "ast_hash": "f6d5cdc2f5e6bd68b3f3ecbd41a47ada",
+    "semantic_hash": "f6d5cdc2f5e6bd68b3f3ecbd41a47ada"
+  },
+  "src/components/ui/Tooltip.jsx": {
+    "mtime": 1771797591.789658,
+    "seen": 1796816926.6291351,
+    "ast_hash": "0c4985300d96aa43255b39175a8a3229",
+    "semantic_hash": "0c4985300d96aa43255b39175a8a3229"
+  },
+  "src/components/ui/UserAvatar.jsx": {
+    "mtime": 1771797591.789658,
+    "seen": 1796816926.6291358,
+    "ast_hash": "b7ab04c300a1ba1be8de15afd6391317",
+    "semantic_hash": "b7ab04c300a1ba1be8de15afd6391317"
+  },
+  "src/components/ui/UserMenu.jsx": {
+    "mtime": 1772890253.219018,
+    "seen": 1796816926.6291363,
+    "ast_hash": "e51ae872221492f9e916e5150885f197",
+    "semantic_hash": "e51ae872221492f9e916e5150885f197"
+  },
+  "src/components/ui/YearSelector.jsx": {
+    "mtime": 1780584910.1630247,
+    "seen": 1796816926.6291368,
+    "ast_hash": "eb4ea256cecdae2727bd66edf7551dbc",
+    "semantic_hash": "eb4ea256cecdae2727bd66edf7551dbc"
+  },
+  "src/constants/roles.ts": {
+    "mtime": 1772890253.219018,
+    "seen": 1796816926.6291375,
+    "ast_hash": "e54a441726b4773d4bc12582f331f787",
+    "semantic_hash": "e54a441726b4773d4bc12582f331f787"
+  },
+  "src/constants/school.ts": {
+    "mtime": 1772890253.2200196,
+    "seen": 1796816926.629138,
+    "ast_hash": "f8a66c2e6e150625f111c6ab38ccec22",
+    "semantic_hash": "f8a66c2e6e150625f111c6ab38ccec22"
+  },
+  "src/constants/statusColors.ts": {
+    "mtime": 1772890253.2200196,
+    "seen": 1796816926.6291385,
+    "ast_hash": "e7c48bf1d12f0d39e33c824718d4d9a4",
+    "semantic_hash": "e7c48bf1d12f0d39e33c824718d4d9a4"
+  },
+  "src/constants/statusLabels.ts": {
+    "mtime": 1772890253.2220175,
+    "seen": 1796816926.629139,
+    "ast_hash": "162b756c4f609fafd49064be9fcbf53b",
+    "semantic_hash": "162b756c4f609fafd49064be9fcbf53b"
+  },
+  "src/contexts/AcademicYearContext.jsx": {
+    "mtime": 1783371844.015419,
+    "seen": 1796816926.6291394,
+    "ast_hash": "5af113a0ede67f74bad2decfbca7ec33",
+    "semantic_hash": "5af113a0ede67f74bad2decfbca7ec33"
+  },
+  "src/contexts/AuthContext.tsx": {
+    "mtime": 1772890253.2230172,
+    "seen": 1796816926.6291401,
+    "ast_hash": "3aa317b6e0b727a5e2645bbc4a6825ca",
+    "semantic_hash": "3aa317b6e0b727a5e2645bbc4a6825ca"
+  },
+  "src/contexts/GuardianContext.tsx": {
+    "mtime": 1772890253.2230172,
+    "seen": 1796816926.6291404,
+    "ast_hash": "1a5b6d1dbff7e80df04f8f482210d6fe",
+    "semantic_hash": "1a5b6d1dbff7e80df04f8f482210d6fe"
+  },
+  "src/contracts/templates.ts": {
+    "mtime": 1772890253.2240186,
+    "seen": 1796816926.6291413,
+    "ast_hash": "9f6fe38aa4bbb4876fc12cd87c05cb8a",
+    "semantic_hash": "9f6fe38aa4bbb4876fc12cd87c05cb8a"
+  },
+  "src/hooks/matricula/index.js": {
+    "mtime": 1772890253.2250178,
+    "seen": 1796816926.6291418,
+    "ast_hash": "776b0d311d676bd727fa938c67dcd1df",
+    "semantic_hash": "776b0d311d676bd727fa938c67dcd1df"
+  },
+  "src/hooks/matricula/useAssistedMode.js": {
+    "mtime": 1772890253.2250178,
+    "seen": 1796816926.6291423,
+    "ast_hash": "79b2a4e3328ea04aafce774c2dbc983e",
+    "semantic_hash": "79b2a4e3328ea04aafce774c2dbc983e"
+  },
+  "src/hooks/matricula/useDocumentGeneration.js": {
+    "mtime": 1783371844.0164142,
+    "seen": 1796816926.6291428,
+    "ast_hash": "8e1deeef00a0fd1b1bb9e9a32c183fef",
+    "semantic_hash": "8e1deeef00a0fd1b1bb9e9a32c183fef"
+  },
+  "src/hooks/matricula/useEconomicData.js": {
+    "mtime": 1772890253.2270176,
+    "seen": 1796816926.6291432,
+    "ast_hash": "2ac839146e6a5880d0accb099deca871",
+    "semantic_hash": "2ac839146e6a5880d0accb099deca871"
+  },
+  "src/hooks/matricula/useEnrollmentData.js": {
+    "mtime": 1772891137.7733464,
+    "seen": 1796816926.6291437,
+    "ast_hash": "37137e8c439e3e9e5e7dd137209355ac",
+    "semantic_hash": "37137e8c439e3e9e5e7dd137209355ac"
+  },
+  "src/hooks/matricula/useWizardNavigation.js": {
+    "mtime": 1772890253.2270176,
+    "seen": 1796816926.6291447,
+    "ast_hash": "54dc4279b011fb0b9ed903e2bf1a8fa0",
+    "semantic_hash": "54dc4279b011fb0b9ed903e2bf1a8fa0"
+  },
+  "src/hooks/mutations/useFeeMutations.js": {
+    "mtime": 1772890253.2290175,
+    "seen": 1796816926.6291451,
+    "ast_hash": "4c19f6733c3341eee9ac63079883dd6c",
+    "semantic_hash": "4c19f6733c3341eee9ac63079883dd6c"
+  },
+  "src/hooks/mutations/useStudentMutations.js": {
+    "mtime": 1772890253.2300174,
+    "seen": 1796816926.6291456,
+    "ast_hash": "0cb87e51ee9f4959f6da5df6f03b78a3",
+    "semantic_hash": "0cb87e51ee9f4959f6da5df6f03b78a3"
+  },
+  "src/hooks/queries/useCursosQuery.js": {
+    "mtime": 1772890253.2310166,
+    "seen": 1796816926.629146,
+    "ast_hash": "dc943d416c4494beb18c7ef5cbc862c0",
+    "semantic_hash": "dc943d416c4494beb18c7ef5cbc862c0"
+  },
+  "src/hooks/queries/useFeesQuery.js": {
+    "mtime": 1783373876.8157673,
+    "seen": 1796816926.6291468,
+    "ast_hash": "f2b32d9d9e6f8d1a257a785e3e1e0313",
+    "semantic_hash": "f2b32d9d9e6f8d1a257a785e3e1e0313"
+  },
+  "src/hooks/queries/usePaymentsFeesQuery.js": {
+    "mtime": 1783374535.4638798,
+    "seen": 1796816926.6291473,
+    "ast_hash": "223f59dc94977470f7e14e9983d325ed",
+    "semantic_hash": "223f59dc94977470f7e14e9983d325ed"
+  },
+  "src/hooks/queries/useStudentsQuery.js": {
+    "mtime": 1783373876.8197653,
+    "seen": 1796816926.629148,
+    "ast_hash": "b6aafcb51c116b242eb664b42ad57877",
+    "semantic_hash": "b6aafcb51c116b242eb664b42ad57877"
+  },
+  "src/hooks/reporting/useReportData.js": {
+    "mtime": 1783371844.0184147,
+    "seen": 1796816926.6291485,
+    "ast_hash": "9aac06e8c611460185d22f29b309ab67",
+    "semantic_hash": "9aac06e8c611460185d22f29b309ab67"
+  },
+  "src/hooks/reporting/useReportExport.js": {
+    "mtime": 1772890253.2340167,
+    "seen": 1796816926.629149,
+    "ast_hash": "3b89b48a13ddea9acca03ffefd47904c",
+    "semantic_hash": "3b89b48a13ddea9acca03ffefd47904c"
+  },
+  "src/hooks/useFees.ts": {
+    "mtime": 1772890253.2340167,
+    "seen": 1796816926.6291497,
+    "ast_hash": "90d9184fdb64316f5d86fd2b002cc358",
+    "semantic_hash": "90d9184fdb64316f5d86fd2b002cc358"
+  },
+  "src/hooks/useGuardianDashboardRedirect.test.tsx": {
+    "mtime": 1772890253.2350168,
+    "seen": 1796816926.6291502,
+    "ast_hash": "5b46387703dc187fb4b7df534e8db468",
+    "semantic_hash": "5b46387703dc187fb4b7df534e8db468"
+  },
+  "src/hooks/useGuardianDashboardRedirect.ts": {
+    "mtime": 1772890253.2350168,
+    "seen": 1796816926.6291509,
+    "ast_hash": "611f86e719b9b5e49aa5c7582180d513",
+    "semantic_hash": "611f86e719b9b5e49aa5c7582180d513"
+  },
+  "src/hooks/useGuardianIntakeGate.test.tsx": {
+    "mtime": 1772890253.2350168,
+    "seen": 1796816926.6291516,
+    "ast_hash": "67f0a671a695d1e47a120f0f63ec2cbb",
+    "semantic_hash": "67f0a671a695d1e47a120f0f63ec2cbb"
+  },
+  "src/hooks/useGuardianIntakeGate.ts": {
+    "mtime": 1772890253.236017,
+    "seen": 1796816926.629152,
+    "ast_hash": "c77d866db6a9b5ca1cc8c42f9b37f7c4",
+    "semantic_hash": "c77d866db6a9b5ca1cc8c42f9b37f7c4"
+  },
+  "src/hooks/useIdleSessionTimeout.test.ts": {
+    "mtime": 1772890253.236017,
+    "seen": 1796816926.6291525,
+    "ast_hash": "a874c170be416f0ee75b9c1e75b81e66",
+    "semantic_hash": "a874c170be416f0ee75b9c1e75b81e66"
+  },
+  "src/hooks/useIdleSessionTimeout.ts": {
+    "mtime": 1772890253.236017,
+    "seen": 1796816926.6291533,
+    "ast_hash": "1a67cd04577f7b1df755c8c777570ec9",
+    "semantic_hash": "1a67cd04577f7b1df755c8c777570ec9"
+  },
+  "src/hooks/usePagination.js": {
+    "mtime": 1771797591.790657,
+    "seen": 1796816926.6291537,
+    "ast_hash": "8c316228f329dcc00e8bb4e1b34c8922",
+    "semantic_hash": "8c316228f329dcc00e8bb4e1b34c8922"
+  },
+  "src/hooks/usePermissions.ts": {
+    "mtime": 1772890253.2370174,
+    "seen": 1796816926.6291544,
+    "ast_hash": "62dcff190896ac4c15b61751f192d250",
+    "semantic_hash": "62dcff190896ac4c15b61751f192d250"
+  },
+  "src/hooks/useSignOut.test.ts": {
+    "mtime": 1772890253.2370174,
+    "seen": 1796816926.6291552,
+    "ast_hash": "487158431c1a118d5239098c39c84ac2",
+    "semantic_hash": "487158431c1a118d5239098c39c84ac2"
+  },
+  "src/hooks/useSignOut.ts": {
+    "mtime": 1772890253.2380168,
+    "seen": 1796816926.6291556,
+    "ast_hash": "c504c2cc9642b9f5e6b5bf0d4c02ad06",
+    "semantic_hash": "c504c2cc9642b9f5e6b5bf0d4c02ad06"
+  },
+  "src/hooks/useTheme.js": {
+    "mtime": 1771797591.7916574,
+    "seen": 1796816926.6291564,
+    "ast_hash": "2e058147b4f065ab175757e3b92d6a01",
+    "semantic_hash": "2e058147b4f065ab175757e3b92d6a01"
+  },
+  "src/index.css": {
+    "mtime": 1772890253.2380168,
+    "seen": 1796816926.6291568,
+    "ast_hash": "339eee1a01d9b4dcadde9526da34e6e2",
+    "semantic_hash": "339eee1a01d9b4dcadde9526da34e6e2"
+  },
+  "src/main.jsx": {
+    "mtime": 1772890253.239017,
+    "seen": 1796816926.6291573,
+    "ast_hash": "6a0d89a388df8d1d94760b309abc9d90",
+    "semantic_hash": "6a0d89a388df8d1d94760b309abc9d90"
+  },
+  "src/pages/DiagnosticPage.tsx": {
+    "mtime": 1772890253.239017,
+    "seen": 1796816926.6291578,
+    "ast_hash": "9a21272c2b1bc0106c62596ddd905818",
+    "semantic_hash": "9a21272c2b1bc0106c62596ddd905818"
+  },
+  "src/pages/auth/AuthCallbackPage.tsx": {
+    "mtime": 1771797591.794657,
+    "seen": 1796816926.6291587,
+    "ast_hash": "0f29e6ec89d94ffbc6aac4c7c3fb8d54",
+    "semantic_hash": "0f29e6ec89d94ffbc6aac4c7c3fb8d54"
+  },
+  "src/pages/auth/ForgotPasswordPage.tsx": {
+    "mtime": 1772890253.2400174,
+    "seen": 1796816926.6291592,
+    "ast_hash": "dc19ef74ca76e204717b89b331cf204c",
+    "semantic_hash": "dc19ef74ca76e204717b89b331cf204c"
+  },
+  "src/pages/auth/GuardianAcceptInvitePage.jsx": {
+    "mtime": 1772890253.2400174,
+    "seen": 1796816926.6291597,
+    "ast_hash": "7be596253be031fb820be0a16d7a60ad",
+    "semantic_hash": "7be596253be031fb820be0a16d7a60ad"
+  },
+  "src/pages/auth/GuardianClaimPage.jsx": {
+    "mtime": 1772890253.2410166,
+    "seen": 1796816926.6291604,
+    "ast_hash": "aa9468ac0fe2b15a2f99fd1bf6c73d45",
+    "semantic_hash": "aa9468ac0fe2b15a2f99fd1bf6c73d45"
+  },
+  "src/pages/auth/GuardianRegisterPage.tsx": {
+    "mtime": 1772890253.2420166,
+    "seen": 1796816926.629161,
+    "ast_hash": "0f051b0f8123684f2a38f628d08b2605",
+    "semantic_hash": "0f051b0f8123684f2a38f628d08b2605"
+  },
+  "src/pages/auth/LoginPage.tsx": {
+    "mtime": 1771797591.794657,
+    "seen": 1796816926.6291614,
+    "ast_hash": "998b8a594fa3cad55bbcec31bfc08b54",
+    "semantic_hash": "998b8a594fa3cad55bbcec31bfc08b54"
+  },
+  "src/pages/auth/RegisterPage.tsx": {
+    "mtime": 1771797591.7956572,
+    "seen": 1796816926.629162,
+    "ast_hash": "7dcd729715367c4d385f2162b867c993",
+    "semantic_hash": "7dcd729715367c4d385f2162b867c993"
+  },
+  "src/pages/auth/ResetPasswordPage.tsx": {
+    "mtime": 1772890253.2420166,
+    "seen": 1796816926.6291625,
+    "ast_hash": "bae73dcc22dcb035e73de7d51737bce2",
+    "semantic_hash": "bae73dcc22dcb035e73de7d51737bce2"
+  },
+  "src/pages/guardian/GuardianEnrollmentPage.jsx": {
+    "mtime": 1772890253.2430167,
+    "seen": 1796816926.6291633,
+    "ast_hash": "443de4c36f58c4e4343446844787269f",
+    "semantic_hash": "443de4c36f58c4e4343446844787269f"
+  },
+  "src/pages/guardian/GuardianIntakePage.jsx": {
+    "mtime": 1772890253.2440162,
+    "seen": 1796816926.6291637,
+    "ast_hash": "a8fdeea155d66c070ab23efd69de0cb1",
+    "semantic_hash": "a8fdeea155d66c070ab23efd69de0cb1"
+  },
+  "src/pages/guardian/GuardianPortalPage.jsx": {
+    "mtime": 1772890253.2450168,
+    "seen": 1796816926.6291642,
+    "ast_hash": "1b7bc769cded7b2741477bf0d42dfa43",
+    "semantic_hash": "1b7bc769cded7b2741477bf0d42dfa43"
+  },
+  "src/pages/guardian/GuardianWelcomePage.jsx": {
+    "mtime": 1772890253.246019,
+    "seen": 1796816926.6291652,
+    "ast_hash": "5b9d6c604073ec94dd48e1c9df59d547",
+    "semantic_hash": "5b9d6c604073ec94dd48e1c9df59d547"
+  },
+  "src/services/__tests__/autodoc.test.ts": {
+    "mtime": 1772890253.246019,
+    "seen": 1796816926.6291656,
+    "ast_hash": "9f904d01336573a45176d02ef4b8c2e8",
+    "semantic_hash": "9f904d01336573a45176d02ef4b8c2e8"
+  },
+  "src/services/__tests__/contract_previews.test.ts": {
+    "mtime": 1772890253.2476964,
+    "seen": 1796816926.6291661,
+    "ast_hash": "b7854694fe022996a79c3f6c328aaee4",
+    "semantic_hash": "b7854694fe022996a79c3f6c328aaee4"
+  },
+  "src/services/__tests__/payment_plan.test.ts": {
+    "mtime": 1780584910.0806272,
+    "seen": 1796816926.6291666,
+    "ast_hash": "2cc5e4b42d0e9429a9a520dcba5e8c8d",
+    "semantic_hash": "2cc5e4b42d0e9429a9a520dcba5e8c8d"
+  },
+  "src/services/__tests__/sync_student_courses.test.ts": {
+    "mtime": 1783371844.0194263,
+    "seen": 1796816926.6291673,
+    "ast_hash": "f0ca6996bca071e3b70df334d88a9d09",
+    "semantic_hash": "f0ca6996bca071e3b70df334d88a9d09"
+  },
+  "src/services/autodoc.ts": {
+    "mtime": 1772890253.2487369,
+    "seen": 1796816926.6291678,
+    "ast_hash": "048836a6b1b88fba28e6824048107ebb",
+    "semantic_hash": "048836a6b1b88fba28e6824048107ebb"
+  },
+  "src/services/autorizacionDescuento.ts": {
+    "mtime": 1772890253.2487369,
+    "seen": 1796816926.6291683,
+    "ast_hash": "9a6214f6be3b72231b1f31206ed38aa5",
+    "semantic_hash": "9a6214f6be3b72231b1f31206ed38aa5"
+  },
+  "src/services/email.ts": {
+    "mtime": 1772890253.2492542,
+    "seen": 1796816926.6291692,
+    "ast_hash": "fa67aece9d1a032ad163f1b47ba783ac",
+    "semantic_hash": "fa67aece9d1a032ad163f1b47ba783ac"
+  },
+  "src/services/enrollmentReceipt.ts": {
+    "mtime": 1772890253.2502887,
+    "seen": 1796816926.6291697,
+    "ast_hash": "4f96fb8ae9c0fffcc7d75c24d1e1b5c7",
+    "semantic_hash": "4f96fb8ae9c0fffcc7d75c24d1e1b5c7"
+  },
+  "src/services/feeService.ts": {
+    "mtime": 1780584910.164025,
+    "seen": 1796816926.6291702,
+    "ast_hash": "c73624efd058502c93e4a50c071f3194",
+    "semantic_hash": "c73624efd058502c93e4a50c071f3194"
+  },
+  "src/services/guardianBootstrap.ts": {
+    "mtime": 1772890253.2513177,
+    "seen": 1796816926.629171,
+    "ast_hash": "de00ad151e23e11a708907a93a96ac14",
+    "semantic_hash": "de00ad151e23e11a708907a93a96ac14"
+  },
+  "src/services/guardianIntake.ts": {
+    "mtime": 1772890253.2518334,
+    "seen": 1796816926.6291714,
+    "ast_hash": "e3c14023a9eda303f6f0bdedd7b1d612",
+    "semantic_hash": "e3c14023a9eda303f6f0bdedd7b1d612"
+  },
+  "src/services/guardianNotifications.ts": {
+    "mtime": 1772890253.2523515,
+    "seen": 1796816926.629172,
+    "ast_hash": "6c0e7ff33653f5b673ebdf0b480a6fd6",
+    "semantic_hash": "6c0e7ff33653f5b673ebdf0b480a6fd6"
+  },
+  "src/services/libroMatricula.ts": {
+    "mtime": 1772890253.2523515,
+    "seen": 1796816926.6291726,
+    "ast_hash": "17ba9e72aa09301100307c6d6f250c94",
+    "semantic_hash": "17ba9e72aa09301100307c6d6f250c94"
+  },
+  "src/services/logger.ts": {
+    "mtime": 1772890253.2528677,
+    "seen": 1796816926.629173,
+    "ast_hash": "abd103f9b01779abe9cb5b0a8b157648",
+    "semantic_hash": "abd103f9b01779abe9cb5b0a8b157648"
+  },
+  "src/services/matricula.ts": {
+    "mtime": 1783371844.0224133,
+    "seen": 1796816926.6291738,
+    "ast_hash": "c93ef4fefcacc36fb292ca6d1e00c10f",
+    "semantic_hash": "c93ef4fefcacc36fb292ca6d1e00c10f"
+  },
+  "src/services/paymentValidation.ts": {
+    "mtime": 1772890253.2544239,
+    "seen": 1796816926.6291792,
+    "ast_hash": "4b462a78da5adecb432ab22f4abb5173",
+    "semantic_hash": "4b462a78da5adecb432ab22f4abb5173"
+  },
+  "src/services/pdfGenerator.ts": {
+    "mtime": 1772890253.255035,
+    "seen": 1796816926.62918,
+    "ast_hash": "0d3abaf65beb1601973dea8ecd8eea0a",
+    "semantic_hash": "0d3abaf65beb1601973dea8ecd8eea0a"
+  },
+  "src/services/permissions.ts": {
+    "mtime": 1772890253.2555532,
+    "seen": 1796816926.6291804,
+    "ast_hash": "6025364d9c974de05736c3edc9fa3004",
+    "semantic_hash": "6025364d9c974de05736c3edc9fa3004"
+  },
+  "src/services/receiptGenerator.ts": {
+    "mtime": 1772890253.2560701,
+    "seen": 1796816926.629181,
+    "ast_hash": "3afd4a7309cd4e2c32ee6cd9d2f7adcf",
+    "semantic_hash": "3afd4a7309cd4e2c32ee6cd9d2f7adcf"
+  },
+  "src/services/reporting.js": {
+    "mtime": 1772890253.2560701,
+    "seen": 1796816926.6291814,
+    "ast_hash": "59753feef3a46648b38dcdfbc3d9fb0a",
+    "semantic_hash": "59753feef3a46648b38dcdfbc3d9fb0a"
+  },
+  "src/services/supabase.ts": {
+    "mtime": 1772890253.2571006,
+    "seen": 1796816926.629182,
+    "ast_hash": "b3754c1e65e8b82da00e3b35c9525238",
+    "semantic_hash": "b3754c1e65e8b82da00e3b35c9525238"
+  },
+  "src/types/auth.ts": {
+    "mtime": 1772890253.2576156,
+    "seen": 1796816926.6291828,
+    "ast_hash": "bd887cc5219e5d5d260e6bc2c03b850b",
+    "semantic_hash": "bd887cc5219e5d5d260e6bc2c03b850b"
+  },
+  "src/types/logging.ts": {
+    "mtime": 1772890253.258128,
+    "seen": 1796816926.6291833,
+    "ast_hash": "e66222e549f301ad2cf2bb6f72237a59",
+    "semantic_hash": "e66222e549f301ad2cf2bb6f72237a59"
+  },
+  "src/types/raw-modules.d.ts": {
+    "mtime": 1772890253.258645,
+    "seen": 1796816926.6291838,
+    "ast_hash": "372db2ccc175942bc71797daa1b0b8a2",
+    "semantic_hash": "372db2ccc175942bc71797daa1b0b8a2"
+  },
+  "src/types/shims.d.ts": {
+    "mtime": 1772890253.258645,
+    "seen": 1796816926.6291842,
+    "ast_hash": "c4af806a6b666974f0e015376059bcf6",
+    "semantic_hash": "c4af806a6b666974f0e015376059bcf6"
+  },
+  "src/types/vite-env.d.ts": {
+    "mtime": 1780584910.164025,
+    "seen": 1796816926.629185,
+    "ast_hash": "1291f09fde7b3e293c6599503377f845",
+    "semantic_hash": "1291f09fde7b3e293c6599503377f845"
+  },
+  "src/utils/fees.js": {
+    "mtime": 1772890253.2596498,
+    "seen": 1796816926.6291854,
+    "ast_hash": "a3043eb8dd5e99791d2255aeefacbb47",
+    "semantic_hash": "a3043eb8dd5e99791d2255aeefacbb47"
+  },
+  "src/utils/fees.test.js": {
+    "mtime": 1772890253.2596498,
+    "seen": 1796816926.6291862,
+    "ast_hash": "35f2b5f88a7e8d8b3c77b9c9ef4a26c4",
+    "semantic_hash": "35f2b5f88a7e8d8b3c77b9c9ef4a26c4"
+  },
+  "src/utils/friendlyError.ts": {
+    "mtime": 1772890253.2596498,
+    "seen": 1796816926.6291869,
+    "ast_hash": "439fc9374e65d95b3d89a942309765f6",
+    "semantic_hash": "439fc9374e65d95b3d89a942309765f6"
+  },
+  "src/utils/html.ts": {
+    "mtime": 1772890253.2606492,
+    "seen": 1796816926.629187,
+    "ast_hash": "efa04159ad41f93f2a568dad92f107c3",
+    "semantic_hash": "efa04159ad41f93f2a568dad92f107c3"
+  },
+  "src/utils/lazyWithRetry.js": {
+    "mtime": 1772890253.2606492,
+    "seen": 1796816926.6291876,
+    "ast_hash": "bf229d7264ebf01930b2b91005b981b4",
+    "semantic_hash": "bf229d7264ebf01930b2b91005b981b4"
+  },
+  "src/utils/matriculaHelpers.js": {
+    "mtime": 1772890253.2606492,
+    "seen": 1796816926.6291883,
+    "ast_hash": "316575d1945572483a8c1d044c1c0a90",
+    "semantic_hash": "316575d1945572483a8c1d044c1c0a90"
+  },
+  "src/utils/rut.ts": {
+    "mtime": 1772890253.261649,
+    "seen": 1796816926.6291888,
+    "ast_hash": "492ab5567c060acb76cf48e6f1477760",
+    "semantic_hash": "492ab5567c060acb76cf48e6f1477760"
+  },
+  "src/utils/studentStatus.js": {
+    "mtime": 1772890253.261649,
+    "seen": 1796816926.6291897,
+    "ast_hash": "5d1d94cfb7b7a856e7ed4d3572811dea",
+    "semantic_hash": "5d1d94cfb7b7a856e7ed4d3572811dea"
+  }
+}
