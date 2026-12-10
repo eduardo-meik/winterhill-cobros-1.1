@@ -113,6 +113,9 @@ El flujo se ejecuta en `Matricula > Wizard` y consta de tres etapas:
 - Ubicacion: `Pagos > Resumen`.
 - Vista de tarjetas con total pagado, pendiente y vencido.
 - Barra de filtros por curso, estado (paid/pending/overdue) y mes.
+- En Aranceles, `Exportar Todo` incluye los registros accesibles del año académico seleccionado, de todas las páginas.
+- `Exportar Filtrados` incluye todas las filas resultantes de los filtros y de la opción de una cuota por estudiante, no solo la página visible.
+- Si falla la carga completa de aranceles, se informa el error y se desactiva la exportación.
 
 ### 6.2 Registrar un pago
 1. Seleccionar `Registrar Pago`.

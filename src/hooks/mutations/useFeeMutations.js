@@ -14,12 +14,17 @@ export function useFeeMutations() {
     queryClient.invalidateQueries({ queryKey: ['fees'] });
 
   const updateFee = useMutation({
-    mutationFn: async ({ id, data }) => {
-      const { error } = await supabase
+    mutationFn: async ({ id, data, expectedStatus }) => {
+      const { data: updated, error } = await supabase
         .from('fee')
         .update(data)
-        .eq('id', id);
+        .eq('id', id)
+        .eq('status', expectedStatus)
+        .select('id');
       if (error) throw error;
+      if (!updated?.length) {
+        throw new Error('La cuota cambió de estado. Actualice la información antes de modificarla.');
+      }
     },
     onSuccess: () => invalidateFees(),
   });

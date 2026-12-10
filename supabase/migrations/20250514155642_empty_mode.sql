@@ -21,20 +21,36 @@ DROP POLICY IF EXISTS "Profiles update access" ON profiles;
 DROP POLICY IF EXISTS "Users can read their own profile" ON profiles;
 
 -- Create new, simplified policies
+-- Admin check through a SECURITY DEFINER helper: querying profiles inside a
+-- profiles policy re-enters RLS and fails with "infinite recursion".
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid() AND lower(p.role) = 'admin'
+  );
+$$;
+
+-- The policy runs as the caller, so authenticated needs EXECUTE; the function
+-- only reports whether the caller is an admin.
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
 -- Admin full access policy
 CREATE POLICY "admin_full_access"
 ON profiles
 FOR ALL
 TO authenticated
 USING (
-  auth.uid() IN (
-    SELECT id FROM profiles WHERE role = 'ADMIN'
-  )
+  public.is_admin()
 )
 WITH CHECK (
-  auth.uid() IN (
-    SELECT id FROM profiles WHERE role = 'ADMIN'
-  )
+  public.is_admin()
 );
 
 -- Users can read their own profile

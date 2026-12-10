@@ -67,15 +67,44 @@ describe('buildEnrollmentPaymentPlan', () => {
     expect(plan.cuotas[3].due_date).toBe('2025-06-28');
   });
 
-  it('returns null when required fields are missing', () => {
+  it('keeps an explicitly provided cuota amount', () => {
     const plan = buildEnrollmentPaymentPlan({
-      enrollmentYear: 2025,
-      economic: {
-        cantidad_cuotas: '',
-        dia_vencimiento: ''
-      }
+      enrollmentYear: 2026,
+      economic: { colegiatura_anual: 1000000, cantidad_cuotas: 10, monto_cuota: 95000, dia_vencimiento: 5 },
+      paymentMethodFlags: { efectivo: true },
     });
 
-    expect(plan).toBeNull();
+    expect(plan?.cuotas.every((cuota) => cuota.amount === 95000)).toBe(true);
+  });
+
+  it('assigns the remainder to the last installment so cuotas add up to the total', () => {
+    for (const total of [1000000, 999999, 133333, 7]) {
+      const plan = buildEnrollmentPaymentPlan({
+        enrollmentYear: 2026,
+        economic: { colegiatura_anual: total, cantidad_cuotas: 7, dia_vencimiento: 5 },
+        paymentMethodFlags: { pagare: true },
+      });
+
+      const sum = (plan?.cuotas || []).reduce((acc, cuota) => acc + cuota.amount, 0);
+      expect(sum).toBe(total);
+    }
+  });
+
+  it('returns a zero plan for prioritario and null only when the year is missing', () => {
+    const prioritario = buildEnrollmentPaymentPlan({
+      enrollmentYear: 2025,
+      economic: { cantidad_cuotas: '', dia_vencimiento: '' },
+    });
+    expect(prioritario).toMatchObject({ n_cuotas: 0, monto_total: 0, cuotas: [] });
+
+    expect(buildEnrollmentPaymentPlan({
+      enrollmentYear: 0,
+      economic: { colegiatura_anual: 100, cantidad_cuotas: 2, dia_vencimiento: 5 },
+    })).toBeNull();
+
+    expect(buildEnrollmentPaymentPlan({
+      enrollmentYear: 2025,
+      economic: { colegiatura_anual: 100, cantidad_cuotas: 0, dia_vencimiento: 5 },
+    })).toBeNull();
   });
 });

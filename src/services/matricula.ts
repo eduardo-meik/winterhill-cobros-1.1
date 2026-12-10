@@ -4,6 +4,7 @@ import { templates } from '../contracts/templates';
 import toast from 'react-hot-toast';
 import type { GuardianIntakeRecord } from './guardianIntake';
 import { normalizeRun, validateRun, isRutFormatValid, formatRunDisplay } from '../utils/rut';
+import { escapeHtml } from '../utils/html';
 
 // Types (lightweight to avoid adding global type deps now)
 export interface GuardianRecord {
@@ -422,23 +423,14 @@ export async function removeStudentFromEnrollment(enrollmentId: string, studentI
   }
 }
 
-// Update enrollment.meta merging existing JSON with a patch
+// Update enrollment.meta merging existing JSON with a patch (atomic on the server)
 export async function updateEnrollmentMeta(enrollmentId: string, patch: Record<string, any>): Promise<boolean> {
   try {
-    const { data: existing, error: selErr } = await supabase
-      .from('enrollments')
-      .select('meta')
-      .eq('id', enrollmentId)
-      .limit(1)
-      .single();
-    if (selErr) throw selErr;
-    const currentMeta = (existing?.meta as any) || {};
-    const merged = { ...currentMeta, ...patch };
-    const { error: updErr } = await supabase
-      .from('enrollments')
-      .update({ meta: merged })
-      .eq('id', enrollmentId);
-    if (updErr) throw updErr;
+    const { error } = await supabase.rpc('merge_enrollment_meta', {
+      p_enrollment_id: enrollmentId,
+      p_patch: patch,
+    });
+    if (error) throw error;
     return true;
   } catch (e) {
     console.error('updateEnrollmentMeta error', e);
@@ -727,7 +719,7 @@ export function buildPagarePayload(opts: {
         <th>Número</th>
         <th>Nombre</th>
         <th>RUT</th>
-        <th>Curso año ${year}</th>
+        <th>Curso año ${escapeHtml(year)}</th>
       </tr>
     </thead>
     <tbody>${tableRows}</tbody>
@@ -749,7 +741,7 @@ export function buildPagarePayload(opts: {
         const rows = (cheques || []).map((c, i) => {
           const montoFmt = c?.monto ? formatCurrency(c.monto) : '—';
           return `<tr>
-            <td>${c?.numero_cuota ?? (i + 1)}</td>
+            <td>${escapeHtml(c?.numero_cuota ?? (i + 1))}</td>
             <td>${escapeHtml(c?.numero_serie || '')}</td>
             <td>${escapeHtml(c?.banco || '')}</td>
             <td>${escapeHtml(c?.fecha_emision || '')}</td>
@@ -865,7 +857,7 @@ export function buildPagarePayload(opts: {
         <strong>Información del Cheque:</strong><br/>
         Número de Serie: ${escapeHtml(chequeData.numero_serie || 'N/A')}<br/>
         Banco: ${escapeHtml(chequeData.banco || 'N/A')}<br/>
-        Fecha Emisión: ${chequeData.fecha_emision || 'N/A'}<br/>
+        Fecha Emisión: ${escapeHtml(chequeData.fecha_emision || 'N/A')}<br/>
         Monto: ${chequeData.monto ? formatCurrency(chequeData.monto) : 'N/A'}
         ${chequeData.notas ? `<br/>Notas: ${escapeHtml(chequeData.notas)}` : ''}
       </div>
@@ -978,7 +970,7 @@ function buildStudentsList(students: StudentRecord[], year: number): string {
     const cursoDisplay = s.curso_nombre || s.grade || s.nivel || s.curso || 'Sin curso asignado';
     const name = s.whole_name || s.first_name || '';
     const rut = s.run || '';
-    return `${idx + 1}. ${name} — RUT: ${rut} — Curso ${year}: ${cursoDisplay}`;
+    return `${idx + 1}. ${escapeHtml(name)} — RUT: ${escapeHtml(rut)} — Curso ${escapeHtml(year)}: ${escapeHtml(cursoDisplay)}`;
   }).join('\n');
   return `<pre style="white-space: pre-wrap; font-family: Helvetica, Arial, sans-serif; font-size: 11px; line-height: 1.35;">${rows}</pre>`;
 }
@@ -1020,7 +1012,7 @@ export function buildPrestacionPayload(opts: {
     return `<table class="table" border="1" cellpadding="5" cellspacing="0" style="width:100%; border-collapse: collapse;">
       <thead>
         <tr style="background-color:#f5f7fa;">
-          <th>N°</th><th>Nombre</th><th>RUT</th><th>Curso año ${year}</th>
+          <th>N°</th><th>Nombre</th><th>RUT</th><th>Curso año ${escapeHtml(year)}</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -1041,7 +1033,7 @@ export function buildPrestacionPayload(opts: {
     const rows = (cheques || []).map((c, i) => {
       const montoFmt = c?.monto ? formatCurrency(c.monto) : '—';
       return `<tr>
-        <td>${c?.numero_cuota ?? (i + 1)}</td>
+        <td>${escapeHtml(c?.numero_cuota ?? (i + 1))}</td>
         <td>${escapeHtml(c?.numero_serie || '')}</td>
         <td>${escapeHtml(c?.banco || '')}</td>
         <td>${escapeHtml(c?.fecha_emision || '')}</td>
@@ -1319,6 +1311,7 @@ export function buildEnrollmentPaymentPlan(options: BuildPaymentPlanOptions): En
   }
 
   let montoCuota = toNumberOrZero(econ.monto_cuota);
+  const derivedMontoCuota = !montoCuota;
   if (!montoCuota && montoTotal && cuotasCount) {
     montoCuota = Math.round(montoTotal / cuotasCount);
   }
@@ -1332,11 +1325,15 @@ export function buildEnrollmentPaymentPlan(options: BuildPaymentPlanOptions): En
   if (!baseDate) return null;
 
   const cuotas: Array<{ numero: number; amount: number; due_date: string }> = [];
+  let assigned = 0;
   for (let i = 0; i < cuotasCount; i += 1) {
     const due = addMonthsUTC(baseDate, i);
+    const isLast = i === cuotasCount - 1;
+    const amount = derivedMontoCuota && isLast ? Math.max(0, montoTotal - assigned) : montoCuota;
+    assigned += amount;
     cuotas.push({
       numero: i + 1,
-      amount: montoCuota,
+      amount,
       due_date: formatIsoDate(due)
     });
   }
@@ -1800,11 +1797,12 @@ export async function saveChequesForEnrollment(params: {
 
 // 7. Render template with placeholders {{key}}
 export function renderTemplate(raw: string, payload: Record<string, any>): string {
+  const htmlFragments = ['students_table', 'students_list', 'cheques_table', 'cheque_info'];
   // Support keys with optional question mark suffix (e.g., guardian_comuna?)
   return raw.replace(/{{\s*([a-zA-Z0-9_?]+)\s*}}/g, (_m, key) => {
     const v = payload[key];
     if (v === undefined || v === null) return `{{${key}}}`; // leave marker if missing
-    return typeof v === 'string' ? v : String(v);
+    return htmlFragments.includes(key) ? String(v) : escapeHtml(v);
   });
 }
 
@@ -2317,11 +2315,6 @@ export async function signEnrollmentDocument(documentId: string, method: 'checkb
   return true;
 }
 
-// Utility simple HTML escape
-function escapeHtml(str: string): string {
-  return str.replace(/[&<>"]+/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[s] as string));
-}
-
 // (Optional future) compute SHA-256 hash of a string (browser SubtleCrypto)
 export async function sha256(text: string): Promise<string> {
   const enc = new TextEncoder().encode(text);
@@ -2757,6 +2750,33 @@ export async function deleteDocumentPDF(storagePath: string): Promise<boolean> {
 }
 
 // =====================================================
+// APPROVED PAYMENT PLANS (RPC)
+// =====================================================
+
+export async function approveEnrollmentPaymentPlans(
+  enrollmentId: string,
+  plans: Record<string, unknown>
+): Promise<string> {
+  const { data, error } = await supabase.rpc('approve_enrollment_payment_plans', {
+    p_enrollment_id: enrollmentId,
+    p_plans: plans,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function fetchCurrentApprovedPlan(enrollmentId: string): Promise<any | null> {
+  const { data, error } = await supabase.rpc('current_approved_enrollment_payment_plan', {
+    p_enrollment_id: enrollmentId,
+  });
+  if (error) {
+    if (String(error.message || '').includes('PLAN_MISSING')) return null;
+    throw error;
+  }
+  return data;
+}
+
+// =====================================================
 // FINALIZE ENROLLMENT (RPC)
 // =====================================================
 
@@ -2769,7 +2789,7 @@ export async function finalizeEnrollmentPreview(
   options: Record<string, any> = {}
 ): Promise<any> {
   try {
-    const payload = { ...options, dry_run: true, skip_doc_checks: true };
+    const payload = { ...options, dry_run: true };
     console.log('[PREVIEW] Request:', { enrollmentId, payload });
     const { data, error } = await supabase.rpc('finalize_enrollment', {
       p_enrollment_id: enrollmentId,
@@ -2797,7 +2817,7 @@ export async function finalizeEnrollmentConfirm(
   options: Record<string, any> = {}
 ): Promise<any> {
   try {
-    const payload = { ...options, dry_run: false, skip_doc_checks: true };
+    const payload = { ...options, dry_run: false };
     console.log('[CONFIRM] Request:', { enrollmentId, payload });
     const { data, error } = await supabase.rpc('finalize_enrollment', {
       p_enrollment_id: enrollmentId,

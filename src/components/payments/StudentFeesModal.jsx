@@ -27,6 +27,7 @@ export function StudentFeesModal({ studentId, studentName, allFees, academicYear
     let total = 0, paid = 0, pending = 0;
     studentFees.forEach(f => {
       const amt = Number(f.amount) || 0;
+      if (f.status === 'cancelled') return;
       total += amt;
       if (f.status === 'paid') paid += amt;
       else pending += amt;

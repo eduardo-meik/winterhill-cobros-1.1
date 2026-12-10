@@ -211,38 +211,40 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     if (!Array.isArray(availableYearCourses) || availableYearCourses.length === 0) return;
 
     const fetchPromotionSuggestions = async () => {
-      const updates = {};
-      for (const st of students) {
-        if (!st?.id) continue;
-        if (studentEconomicMap[st.id]?.curso_sugerido) continue;
+      const pending = students.filter(st => st?.id && !studentEconomicMap[st.id]?.curso_sugerido);
+      if (pending.length === 0) return;
+
+      // One round of concurrent requests instead of one call per student in series.
+      const results = await Promise.all(pending.map(async (st) => {
         try {
           const { data, error } = await supabase.rpc('get_student_promotion_suggestion', {
             p_student_id: st.id,
           });
           if (error) {
             console.warn('Promotion suggestion error for student:', error?.message || error);
-            continue;
+            return null;
           }
-          if (data && data.length > 0) {
-            const suggestion = data[0];
-            let suggestedId = suggestion.suggested_course_id || null;
-            const suggestedYear = suggestion.suggested_year || year;
-            if (!suggestedId && suggestion.current_course_id) {
-              const sameCourse = availableYearCourses.find(c => c.id === suggestion.current_course_id);
-              if (sameCourse) suggestedId = sameCourse.id;
-            }
-            if (suggestedId || suggestedYear) {
-              updates[st.id] = {
-                ...(studentEconomicMap[st.id] || {}),
-                curso_sugerido: suggestedId || '',
-                year_academico: suggestedYear,
-              };
-            }
+          if (!data || data.length === 0) return null;
+          const suggestion = data[0];
+          let suggestedId = suggestion.suggested_course_id || null;
+          const suggestedYear = suggestion.suggested_year || year;
+          if (!suggestedId && suggestion.current_course_id) {
+            const sameCourse = availableYearCourses.find(c => c.id === suggestion.current_course_id);
+            if (sameCourse) suggestedId = sameCourse.id;
           }
+          if (!suggestedId && !suggestedYear) return null;
+          return [st.id, {
+            ...(studentEconomicMap[st.id] || {}),
+            curso_sugerido: suggestedId || '',
+            year_academico: suggestedYear,
+          }];
         } catch (e) {
           console.error('Error fetching promotion:', e?.message || e);
+          return null;
         }
-      }
+      }));
+
+      const updates = Object.fromEntries(results.filter(Boolean));
       if (Object.keys(updates).length > 0) {
         setStudentEconomicMap(prev => ({ ...prev, ...updates }));
       }

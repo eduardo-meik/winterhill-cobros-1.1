@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
+import { HtmlIframePreview } from '../ui/HtmlIframePreview';
 import toast from 'react-hot-toast';
 import {
   fetchCurrentGuardian,
@@ -17,16 +18,6 @@ import {
 import { generatePDFFromHTML, downloadPDFBlob } from '../../services/pdfGenerator';
 import { supabase } from '../../services/supabase';
 import { isStaffProfile } from '../../constants/roles';
-
-function HtmlIframePreview({ html, height = 600 }) {
-  return (
-    <iframe
-      title="Vista previa repactación"
-      style={{ width: '100%', height, border: 0, background: 'white' }}
-      srcDoc={html || ''}
-    />
-  );
-}
 
 export default function RepactacionWizard() {
   const { user } = useAuth();
@@ -139,26 +130,34 @@ export default function RepactacionWizard() {
     })();
   }, [user, assistedMode, assistedGuardian?.id]);
 
+  const searchRequestRef = useRef(0);
+  const lastQueryRef = useRef('');
   const searchGuardians = useCallback(async (q) => {
-    if (!q || q.trim().length < 2) {
+    const term = (q || '').trim();
+    if (term.length < 2) {
+      searchRequestRef.current += 1;
       setGuardianResults([]);
       return;
     }
+    const requestId = searchRequestRef.current + 1;
+    searchRequestRef.current = requestId;
+    lastQueryRef.current = term;
     try {
       setGuardianSearchLoading(true);
-      const term = q.trim().replace(/[%_\\]/g, '');
-      const pattern = `%${term}%`;
-      const { data, error } = await supabase
-        .from('guardians')
-        .select('id, first_name, last_name, run, email')
-        .or(`first_name.ilike.${pattern},last_name.ilike.${pattern},run.ilike.${pattern},email.ilike.${pattern}`)
-        .limit(10);
+      const { data, error } = await supabase.rpc('search_guardians', {
+        p_term: term,
+        p_limit: 10,
+      });
       if (error) throw error;
-      setGuardianResults(data || []);
+      if (searchRequestRef.current === requestId) {
+        setGuardianResults(data || []);
+      }
     } catch (e) {
       console.error('search guardians', e);
     } finally {
-      setGuardianSearchLoading(false);
+      if (searchRequestRef.current === requestId) {
+        setGuardianSearchLoading(false);
+      }
     }
   }, []);
 
@@ -167,6 +166,15 @@ export default function RepactacionWizard() {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(() => searchGuardians(q), 300);
   }, [searchGuardians]);
+
+  const submitGuardianSearch = useCallback(() => {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current);
+      searchTimerRef.current = null;
+    }
+    if (lastQueryRef.current === guardianSearch.trim() && guardianResults.length > 0) return;
+    return searchGuardians(guardianSearch);
+  }, [guardianSearch, guardianResults.length, searchGuardians]);
 
   const selectedTotal = useMemo(() => {
     if (!debt.items?.length || !selectedDebtIds.size) return 0;
@@ -305,6 +313,7 @@ export default function RepactacionWizard() {
                   type="text"
                   className="w-full border rounded px-2 py-1"
                   value={guardianSearch}
+                  aria-label="Buscar apoderado por nombre, RUN o email"
                   onChange={e => {
                     setGuardianSearch(e.target.value);
                     debouncedSearchGuardians(e.target.value);
@@ -495,7 +504,7 @@ export default function RepactacionWizard() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="border rounded bg-white dark:bg-gray-800 shadow">
-              <HtmlIframePreview html={previewHtml} height={600} />
+              <HtmlIframePreview title="Vista previa repactación" html={previewHtml} height={600} />
             </div>
             <div className="flex gap-3 flex-wrap">
               <Button onClick={handleDownloadPDF}>Descargar PDF</Button>

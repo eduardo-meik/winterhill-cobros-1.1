@@ -15,11 +15,12 @@ import { usePaymentsFeesQuery } from '../../hooks/queries/usePaymentsFeesQuery';
 import { useAcademicYear } from '../../contexts/AcademicYearContext';
 import { ActiveFiltersBar } from '../ui/ActiveFiltersBar';
 import { usePermissions } from '../../hooks/usePermissions';
+import { matchesSearch } from '../../utils/search';
 
 // Note: Changed from PaymentsPage to PaymentsPage to match import expectations
 export function PaymentsPage() {
   const isReadOnly = false; // rollback
-  const { data: rawFees = [], isLoading: loading } = usePaymentsFeesQuery();
+  const { data: rawFees = [], isLoading: loading, error: feesError } = usePaymentsFeesQuery();
   const { academicYear } = useAcademicYear();
   const permissions = usePermissions();
   const currentCalendarYear = new Date().getFullYear();
@@ -132,17 +133,16 @@ export function PaymentsPage() {
           }
         }
 
-        // Search filter - optimize string operations
+        // Search filter - reuse the shared normalization (case, accents, RUN)
         if (filters.search) {
-          const searchTerm = filters.search.toLowerCase();
           const studentName = payment.student?.whole_name || 
             `${payment.student?.first_name || ''} ${payment.student?.apellido_paterno || ''}`;
           
-          // Use includes for faster string matching
-          return (
-            studentName.toLowerCase().includes(searchTerm) ||
-            (payment.student?.run && payment.student.run.toLowerCase().includes(searchTerm)) ||
-            (payment.numero_cuota && payment.numero_cuota.toString().includes(searchTerm))
+          return matchesSearch(
+            filters.search,
+            studentName,
+            payment.student?.run,
+            payment.numero_cuota
           );
         }
         
@@ -238,7 +238,8 @@ export function PaymentsPage() {
         'Cuota N°': payment.numero_cuota || '-',
         'Monto': payment.amount ? `$${Math.round(payment.amount).toLocaleString()}` : '-',
         'Estado': payment.status === 'paid' ? 'Pagado' : 
-                 payment.status === 'pending' ? 'Pendiente' : 'Vencido',
+                 payment.status === 'pending' ? 'Pendiente' :
+                 payment.status === 'cancelled' ? 'Anulado' : 'Vencido',
         'Fecha Vencimiento': payment.due_date ? format(new Date(payment.due_date), 'dd/MM/yyyy') : '-',
         'Fecha Pago': payment.payment_date ? format(new Date(payment.payment_date), 'dd/MM/yyyy') : '-',
         'Método de Pago': payment.payment_method || '-',
@@ -263,9 +264,9 @@ export function PaymentsPage() {
       // Auto-adjust column widths
       headers.forEach((header, index) => {
         const column = ws.getColumn(index + 1);
-        const maxLength = Math.max(
-          header.length,
-          ...excelData.map(row => String(row[header] || '').length)
+        const maxLength = excelData.reduce(
+          (max, row) => Math.max(max, String(row[header] || '').length),
+          header.length
         );
         column.width = Math.min(maxLength + 2, 50);
       });
@@ -302,7 +303,7 @@ export function PaymentsPage() {
             <div className="flex items-center gap-2">
               <Button
                 onClick={() => handleExportExcel(false)}
-                disabled={exporting || displayPayments.length === 0}
+                disabled={exporting || loading || !!feesError || displayPayments.length === 0}
                 variant="outline" /* Changed from secondary to outline */
                 className="flex items-center gap-2"
               >
@@ -313,7 +314,7 @@ export function PaymentsPage() {
               </Button>
               <Button
                 onClick={() => handleExportExcel(true)}
-                disabled={exporting || payments.length === 0}
+                disabled={exporting || loading || !!feesError || payments.length === 0}
                 variant="outline" /* Changed from secondary to outline */
                 className="flex items-center gap-2"
               >
@@ -370,6 +371,10 @@ export function PaymentsPage() {
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
                 </div>
+              ) : feesError ? (
+                <p role="alert" className="py-8 text-center text-red-600">
+                  No se pudieron cargar todos los aranceles. Intente nuevamente.
+                </p>
               ) : (
                 <PaymentsTable
                   payments={paginatedItems}

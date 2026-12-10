@@ -30,7 +30,7 @@ export default function Dashboard() {
     const lastMonth = subMonths(now, 1);
 
     // Filter fees to the selected academic year
-    const yearFees = fees.filter(f => f.year_academico === academicYear);
+    const yearFees = fees.filter(f => f.year_academico === academicYear && f.status !== 'cancelled');
     if (!yearFees.length) return { activeDebtors: 0, totalDebt: 0, projectedIncome: 0, delinquencyRate: 0, previousDelinquencyRate: 0 };
 
     const activeDebtors = new Set(

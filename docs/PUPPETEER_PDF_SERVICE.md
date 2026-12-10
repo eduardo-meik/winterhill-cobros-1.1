@@ -9,6 +9,20 @@ This branch introduces an initial server-rendered PDF pipeline using Puppeteer. 
 - Environment variables to toggle engines and tune the remote call timeout.
 - SPA rewrite exclusions in `vercel.json` so `/api/*` routes reach the new handler.
 
+The Vercel handler rejects JSON request bodies larger than 10 MiB with HTTP 413.
+This limit does not authenticate callers or make arbitrary HTML safe.
+
+The standalone service in `pdf-service` has its own lockfile and direct Chromium
+dependencies. After installing them, its real-browser smoke test can be run on
+Windows with a trusted Chrome executable:
+
+```powershell
+$env:PUPPETEER_EXECUTABLE_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+node --test pdf-service\index.browser.test.cjs
+```
+
+This test does not verify Render's deployed configuration or secure the endpoint.
+
 ## Runtime Configuration
 
 | Variable | Scope | Description |
@@ -17,6 +31,12 @@ This branch introduces an initial server-rendered PDF pipeline using Puppeteer. 
 | `VITE_PDF_SERVICE_URL` | Vite | Optional override for the API endpoint (defaults to `/api/render-pdf`). |
 | `VITE_PDF_SERVICE_TIMEOUT_MS` | Vite | Abort the remote fetch after this many milliseconds (fallback triggers afterwards). |
 | `PDF_ASSET_BASE_URL` | Server | Optional absolute URL used as `<base>` when rendering so static assets (e.g. `/logo-winterhill.png`) resolve correctly. If omitted, the client-provided origin is used. |
+| `SUPABASE_URL` | Server | Supabase project URL used to verify the caller's session token. Without it (and without `PDF_SERVICE_TOKEN`) every render request is rejected. |
+| `SUPABASE_ANON_KEY` | Server | Anon key sent with the token verification request. |
+| `PDF_SERVICE_TOKEN` | Server | Optional static token for trusted server-to-server calls and local tests. Never expose it in the browser bundle. |
+| `PDF_MAX_ACTIVE` / `PDF_MAX_QUEUE` / `PDF_MAX_PER_USER` / `PDF_QUEUE_TIMEOUT_MS` | Server | Concurrency limits. Defaults: 1 active render, 5 waiting, 2 requests per user, 30 s queue timeout. Requests above the limit get HTTP 429/503. |
+
+Both renderers (`api/render-pdf.ts` and `pdf-service`) require `Authorization: Bearer <Supabase access token>`; the frontend adds it automatically. Requests that reference non-HTTP(S) URLs or private/loopback hosts are aborted so a document cannot make the renderer reach internal services.
 
 ## Local Development
 

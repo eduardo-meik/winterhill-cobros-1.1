@@ -44,8 +44,10 @@ jest.mock('../../contracts/templates', () => {
 import { computeEnrollmentDocumentPlan } from '../autodoc';
 import {
   buildPrestacionPayload,
+  buildPagareDeudaPayload,
   GuardianRecord,
   StudentRecord,
+  renderPagareDeuda,
   renderPrestacionWithAnnex,
 } from '../matricula';
 
@@ -153,6 +155,36 @@ describe('Contrato de Prestación + anexos', () => {
       expectedAnnex: null,
     },
   ];
+
+  it('escapes guardian and student fields without escaping generated document tables', () => {
+    const unsafeGuardian = { ...guardian, first_name: '<img src=x onerror=alert(1)>', address: 'A & B' };
+    const unsafeStudents = [{ ...students[0], whole_name: 'Alumno <script>alert(1)</script>', curso_nombre: 'A && B' }];
+    const payload = buildPrestacionPayload({
+      guardian: unsafeGuardian,
+      year: 2025,
+      students: unsafeStudents,
+      economic,
+      cheques: [{ numero_serie: '<b>123</b>', banco: 'Banco & Banco' }],
+    });
+
+    const contract = renderPrestacionWithAnnex(payload, { annex: 'pagare' });
+    expect(contract).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(contract).toContain('Alumno &lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(contract).toContain('A &amp;&amp; B');
+    expect(contract).toContain('&lt;b&gt;123&lt;/b&gt;');
+    expect(contract).toContain('<table');
+    expect(contract).toContain('<pre style=');
+    expect(contract).not.toContain('<img src=x');
+
+    const debt = renderPagareDeuda(buildPagareDeudaPayload({
+      guardian: unsafeGuardian,
+      year: 2025,
+      students: unsafeStudents,
+      debt: { total: 100, cuotas: 1, dia_vencimiento: 5 },
+    }));
+    expect(debt).toContain('Alumno &lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(debt).toContain('<pre style=');
+  });
 
   it.each(scenarios)('genera %s', (scenario) => {
     const plan = computeEnrollmentDocumentPlan({

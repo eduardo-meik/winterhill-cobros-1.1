@@ -112,7 +112,7 @@ export class PDFReport {
       payment.numero_cuota || 'N/A',
       payment.amount ? `$${Math.round(payment.amount).toLocaleString('es-CL')}` : '$0',
       payment.status === 'paid' ? 'Pagado' : 
-        payment.status === 'pending' ? 'Pendiente' : 'Vencido',
+        payment.status === 'pending' ? 'Pendiente' : payment.status === 'cancelled' ? 'Anulado' : 'Vencido',
       payment.due_date ? format(new Date(payment.due_date), 'dd/MM/yyyy') : 'N/A',
       payment.payment_method || 'No especificado'
     ]);

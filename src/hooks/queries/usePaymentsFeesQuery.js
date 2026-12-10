@@ -11,10 +11,12 @@ export function usePaymentsFeesQuery(options = {}) {
     queryFn: async () => {
       const pageSize = 2000;
       const allFees = [];
+      const seenIds = new Set();
       let start = 0;
+      let total = null;
 
       while (true) {
-        const { data, error } = await supabase
+        const { data, error, count } = await supabase
           .from('fee')
           .select(`
             *,
@@ -30,22 +32,36 @@ export function usePaymentsFeesQuery(options = {}) {
                 nom_curso
               )
             )
-          `)
+          `, { count: 'exact' })
           .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
           .range(start, start + pageSize - 1);
 
         if (error) {
           throw error;
         }
 
-        const batch = data ?? [];
-        allFees.push(...batch);
-
-        if (batch.length < pageSize) {
+        if (typeof count !== 'number' || !Array.isArray(data)) {
+          throw new Error('No se pudo verificar el total de aranceles.');
+        }
+        if (total !== null && count !== total) {
+          throw new Error('Los aranceles cambiaron durante la carga. Intente nuevamente.');
+        }
+        total = count;
+        for (const fee of data) {
+          if (!fee.id || seenIds.has(fee.id)) {
+            throw new Error('Se detectaron aranceles duplicados durante la carga. Intente nuevamente.');
+          }
+          seenIds.add(fee.id);
+        }
+        allFees.push(...data);
+        if (allFees.length === total) {
           break;
         }
-
-        start += pageSize;
+        if (data.length === 0 || allFees.length > total) {
+          throw new Error('La carga de aranceles está incompleta. Intente nuevamente.');
+        }
+        start += data.length;
       }
 
       return allFees;

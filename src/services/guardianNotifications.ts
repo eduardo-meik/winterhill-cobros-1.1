@@ -1,4 +1,5 @@
 import { sendEmailViaFunction } from './email';
+import { escapeHtml } from '../utils/html';
 import type { GuardianRecord, GuardianLinkedStudent, EnrollmentRecord, EnrollmentDocumentRecord } from './matricula';
 
 interface SendGuardianCompletionEmailOptions {
@@ -23,7 +24,7 @@ export async function sendGuardianCompletionEmail(options: SendGuardianCompletio
     .map((student) => {
       const displayName = student.whole_name || [student.first_name, student.last_name].filter(Boolean).join(' ').trim() || 'Estudiante sin nombre';
       const course = student.curso_label || student.grade || '';
-      return `<li>${displayName}${course ? ` — ${course}` : ''}</li>`;
+      return `<li>${escapeHtml(displayName)}${course ? ` — ${escapeHtml(course)}` : ''}</li>`;
     })
     .join('');
 
@@ -31,21 +32,28 @@ export async function sendGuardianCompletionEmail(options: SendGuardianCompletio
   const documentCount = documents?.length ?? 0;
   const portalLink = portalUrl || (typeof window !== 'undefined' ? `${window.location.origin}/matricula` : undefined);
 
+  if (portalLink) {
+    const url = new URL(portalLink);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      throw new Error('La URL del portal debe usar HTTP o HTTPS.');
+    }
+  }
+
   const summary = [
     listItems ? `<p>Quedaron registrados los siguientes estudiantes:</p><ul>${listItems}</ul>` : '',
     documentCount
       ? `<p>Se generaron ${documentCount} documento(s) en el portal. Puedes descargarlos o revisarlos cuando lo necesites.</p>`
       : '<p>Ya puedes ingresar al Portal de Apoderados para revisar tus documentos y pagos.</p>',
     portalLink
-      ? `<p>Accede directamente desde <a href="${portalLink}" target="_blank" rel="noopener noreferrer">este enlace</a>.</p>`
+      ? `<p>Accede directamente desde <a href="${escapeHtml(portalLink)}" target="_blank" rel="noopener noreferrer">este enlace</a>.</p>`
       : '',
   ]
     .filter(Boolean)
     .join('\n');
 
   const html = `
-    <p>Hola ${guardianName},</p>
-    <p>Confirmamos que tu proceso de matrícula ${yearLabel} está finalizado con éxito.</p>
+    <p>Hola ${escapeHtml(guardianName)},</p>
+    <p>Confirmamos que tu proceso de matrícula ${escapeHtml(yearLabel)} está finalizado con éxito.</p>
     ${summary}
     <p>Si necesitas apoyo adicional puedes escribirnos a secretaria@winterhill.cl o contactarte con el equipo de admisión.</p>
     <p>Saludos cordiales,<br />Corporación Educacional Winterhill</p>

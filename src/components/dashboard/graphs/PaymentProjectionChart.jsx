@@ -46,7 +46,7 @@ export function PaymentProjectionChart({ academicYear }) {
     }
 
     fees.forEach(fee => {
-      if (!feeHasValidDueDate(fee)) {
+      if (fee.status === 'cancelled' || !feeHasValidDueDate(fee)) {
         return;
       }
 

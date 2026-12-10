@@ -83,6 +83,7 @@ export function MatriculaWizard() {
     setEnrollment,
     students,
     allMyStudents,
+    studentsError,
     availableYearCourses,
     loading: enrollmentLoading,
     setLoading,
@@ -200,7 +201,7 @@ export function MatriculaWizard() {
                     aria-label="Buscar apoderado por nombre, RUN o email"
                     className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-hover text-gray-900 dark:text-white focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
-                  <Button onClick={() => assisted.searchGuardians(assisted.guardianSearch)} disabled={assisted.guardianSearchLoading}>
+                  <Button onClick={() => assisted.submitGuardianSearch()} disabled={assisted.guardianSearchLoading}>
                     {assisted.guardianSearchLoading ? 'Buscando...' : 'Buscar'}
                   </Button>
                 </div>
@@ -339,6 +340,7 @@ export function MatriculaWizard() {
                 year={year}
                 setYear={setYear}
                 allMyStudents={allMyStudents}
+                studentsError={studentsError}
                 students={students}
                 assistedMode={assistedMode}
                 guardian={guardian}

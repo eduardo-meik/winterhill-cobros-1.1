@@ -12,6 +12,8 @@ import {
 import {
   finalizeEnrollmentPreview,
   finalizeEnrollmentConfirm,
+  approveEnrollmentPaymentPlans,
+  fetchCurrentApprovedPlan,
 } from '../../services/matricula';
 import {
   buildPrestacionPayload,
@@ -25,7 +27,26 @@ import {
   buildEnrollmentReceiptHtml,
   generateEnrollmentReceiptPdf,
 } from '../../services/enrollmentReceipt';
+import { escapeHtml } from '../../utils/html';
 import toast from 'react-hot-toast';
+
+/**
+ * Compares approved plans ignoring JSON key order.
+ */
+function samePlans(a, b) {
+  const normalize = (value) => {
+    if (Array.isArray(value)) return value.map(normalize);
+    if (value && typeof value === 'object') {
+      return Object.keys(value).sort().reduce((acc, key) => {
+        acc[key] = normalize(value[key]);
+        return acc;
+      }, {});
+    }
+    return value ?? null;
+  };
+  if (!a || !b) return false;
+  return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+}
 
 /**
  * Handles document generation, preview, PDF download, email, signing, and enrollment finalization.
@@ -423,8 +444,8 @@ export function useDocumentGeneration({
       const base64 = await blobToBase64(pdfBlob);
       const filename = `Contrato_Prestacion_${year}_${guardian?.run || 'documento'}.pdf`;
       const subject = `Contrato de Prestación Matrícula ${year} - Winterhill`;
-      const html = `<p>Estimado(a) ${guardian.first_name} ${guardian.last_name},</p>
-        <p>Adjuntamos el Contrato de Prestación (y anexos, si corresponden) para la matrícula ${year}. Por favor, revise el documento y conserve una copia para sus registros.</p>
+      const html = `<p>Estimado(a) ${escapeHtml(guardian.first_name)} ${escapeHtml(guardian.last_name)},</p>
+        <p>Adjuntamos el Contrato de Prestación (y anexos, si corresponden) para la matrícula ${escapeHtml(year)}. Por favor, revise el documento y conserve una copia para sus registros.</p>
         <p>Saludos cordiales,<br/>Corporación Educacional Winterhill</p>`;
       await sendEmailViaFunction({
         to: guardian.email, subject, html, type: 'prestacion', related_id: documentRecord?.id || undefined,
@@ -459,81 +480,67 @@ export function useDocumentGeneration({
       toast.loading('Preparando finalización...', { id: 'finalize-enrollment' });
 
       const studentsCount = Array.isArray(students) ? students.length : 0;
-      const useAggregated = aggregatedEconomicTotals.totalColegiatura > 0;
-      const fallbackTotal = studentsCount > 1 ? (Number(economic.colegiatura_anual) || 0) * studentsCount : Number(economic.colegiatura_anual) || 0;
-      const planColegiatura = useAggregated ? aggregatedEconomicTotals.totalColegiatura : fallbackTotal;
-      const userMontoCuota = totalNetMonthlyInstallment > 0 ? totalNetMonthlyInstallment : Number(economic.monto_cuota) || 0;
       const cuotasCount = aggregatedEconomicTotals.cantidadCuotas > 0 ? aggregatedEconomicTotals.cantidadCuotas : Number(economic.cantidad_cuotas) || 10;
-      const derivedMontoCuota = cuotasCount > 0 ? Math.round(planColegiatura / cuotasCount) : 0;
-      const planMontoCuota = prioritario ? 0 : userMontoCuota > 0 ? userMontoCuota : derivedMontoCuota;
       const diaVencimiento = aggregatedEconomicTotals.diaVencimiento > 0 ? aggregatedEconomicTotals.diaVencimiento : Number(economic.dia_vencimiento) || 5;
 
-      let planToSend = null;
-      if (prioritario) {
-        planToSend = buildEnrollmentPaymentPlan({ enrollmentYear: year, economic: { colegiatura_anual: 0, cantidad_cuotas: 0, monto_cuota: 0, dia_vencimiento: 5 }, paymentMethodFlags: paymentMethod });
-      } else if (planColegiatura > 0 || userMontoCuota > 0) {
-        planToSend = buildEnrollmentPaymentPlan({ enrollmentYear: year, economic: { colegiatura_anual: planColegiatura, cantidad_cuotas: cuotasCount, monto_cuota: planMontoCuota, dia_vencimiento: diaVencimiento }, paymentMethodFlags: paymentMethod });
-      }
+      // Every enrolled student needs a plan, including zero-amount (prioritario) students.
+      const perStudentPlans = {};
+      (students || []).forEach((st) => {
+        const econ = prioritario ? {} : (studentEconomicMap?.[st.id] || {});
+        const stColegiatura = Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
+        const stDescuento = Number(econ.monto_total_descuento) || 0;
+        const stCuotas = Math.max(0, Number(econ.cantidad_cuotas) || cuotasCount || 0);
+        const stNeto = Math.max(0, stColegiatura - stDescuento);
+        perStudentPlans[st.id] = (stNeto > 0 && stCuotas > 0
+          ? buildEnrollmentPaymentPlan({
+              enrollmentYear: year,
+              economic: { colegiatura_anual: stNeto, cantidad_cuotas: stCuotas, dia_vencimiento: diaVencimiento },
+              paymentMethodFlags: paymentMethod,
+            })
+          : null) || {
+          n_cuotas: 0,
+          monto_total: 0,
+          monto_por_cuota: 0,
+          primer_vencimiento: null,
+          dia_vencimiento: diaVencimiento,
+          payment_method: null,
+          cuotas: [],
+        };
+      });
 
-      const options = {};
-      if (planToSend) {
-        options.payment_plan = planToSend;
-        options.plan_pago = planToSend;
-        options.paymentPlan = planToSend;
-      }
-
-      // Build per-student payment plans so each sibling gets their own cuota amount
-      if (!prioritario && students.length > 0 && studentEconomicMap) {
-        const perStudentPlans = {};
-        students.forEach(st => {
-          const econ = studentEconomicMap[st.id];
-          if (!econ) return;
-          const stColegiatura = Number(econ.colegiatura_anual) || 0;
-          const stDescuento = Number(econ.monto_total_descuento) || 0;
-          const stCuotas = Math.max(1, Number(econ.cantidad_cuotas) || cuotasCount || 10);
-          const stNeto = Math.max(0, stColegiatura - stDescuento);
-          const stMontoCuota = stCuotas > 0 ? Math.round(stNeto / stCuotas) : 0;
-          const stPlan = buildEnrollmentPaymentPlan({
-            enrollmentYear: year,
-            economic: {
-              colegiatura_anual: stNeto,
-              cantidad_cuotas: stCuotas,
-              monto_cuota: stMontoCuota,
-              dia_vencimiento: diaVencimiento,
-            },
-            paymentMethodFlags: paymentMethod,
+      // Only staff approve plans; guardians can finish an already approved plan.
+      if (assistedMode && studentsCount > 0) {
+        const current = await fetchCurrentApprovedPlan(enrollment.id).catch(() => null);
+        if (!samePlans(current?.plans, perStudentPlans)) {
+          await approveEnrollmentPaymentPlans(enrollment.id, perStudentPlans);
+          // Documents must reference the new approved version.
+          await ensureEnrollmentDocuments({
+            enrollment,
+            guardian,
+            students,
+            meta: enrollment.meta || {},
+            debtTotal: debtInfo?.total || 0,
           });
-          if (stPlan) {
-            perStudentPlans[st.id] = stPlan;
-          }
-        });
-        if (Object.keys(perStudentPlans).length > 0) {
-          options.per_student_plans = perStudentPlans;
-          // Persist per_student_plans in enrollment meta so confirm can use them
-          try {
-            await updateEnrollmentMeta(enrollment.id, { per_student_plans: perStudentPlans });
-            setEnrollment(prev => prev ? { ...prev, meta: { ...(prev.meta || {}), per_student_plans: perStudentPlans } } : prev);
-          } catch (metaErr) {
-            console.warn('Could not persist per_student_plans to meta', metaErr);
-          }
         }
       }
 
-      const preview = await finalizeEnrollmentPreview(enrollment.id, options);
+      const preview = await finalizeEnrollmentPreview(enrollment.id, {});
       setFinalizePreview(preview);
       setFinalizeOpen(true);
       toast.dismiss('finalize-enrollment');
     } catch (error) {
       console.error('Error previewing finalization:', error?.message || error);
       const errorMsg = error?.message || '';
-      if (errorMsg.includes('PLAN_MISSING')) toast.error('Falta el plan de pagos. Por favor, complete los datos económicos y genere el contrato antes de finalizar.');
+      if (errorMsg.includes('PLAN_MISSING')) toast.error('Falta el plan de pagos aprobado. La secretaría debe aprobarlo antes de finalizar la matrícula.');
+      else if (errorMsg.includes('PLAN_STALE')) toast.error('El plan aprobado ya no coincide con la matrícula. La secretaría debe aprobarlo nuevamente.');
+      else if (errorMsg.includes('ENROLLMENT_COMPLETED')) toast.error('Esta matrícula ya está finalizada.');
       else if (errorMsg.includes('NO_STUDENTS')) toast.error('Debe agregar al menos un estudiante para finalizar la matrícula.');
       else if (errorMsg.includes('MISSING_RELATION')) toast.error('Falta la relación entre estudiante y apoderado. Contacte a secretaría administrativa.');
       else toast.error('Error al preparar la confirmación de matrícula. Verifique que haya completado todos los pasos.', { id: 'finalize-enrollment' });
     } finally {
       setFinalizing(false);
     }
-  }, [enrollment, students, economic, aggregatedEconomicTotals, totalNetMonthlyInstallment, prioritario, year, paymentMethod, studentEconomicMap]);
+  }, [enrollment, guardian, students, debtInfo, economic, aggregatedEconomicTotals, prioritario, year, paymentMethod, studentEconomicMap, assistedMode]);
 
   const handleFinalizeConfirm = useCallback(async () => {
     if (!enrollment?.id) return;
@@ -545,13 +552,7 @@ export function useDocumentGeneration({
         studentEconomicMap,
         availableYearCourses,
       });
-      // Pass per_student_plans so each student gets individual cuota amounts
-      const confirmOptions = {};
-      const perStudentPlans = enrollment?.meta?.per_student_plans;
-      if (perStudentPlans && typeof perStudentPlans === 'object') {
-        confirmOptions.per_student_plans = perStudentPlans;
-      }
-      const result = await finalizeEnrollmentConfirm(enrollment.id, confirmOptions);
+      const result = await finalizeEnrollmentConfirm(enrollment.id, {});
       setFinalizeAlert({ type: 'success', message: `Matrícula finalizada correctamente. Folio: ${result.folio || 'N/A'}` });
       setEnrollmentFolio(result.folio || null);
       setEnrollment(prev => ({ ...prev, status: 'completed' }));
@@ -620,9 +621,9 @@ export function useDocumentGeneration({
 
       const emailSubject = `Comprobante de Matrícula ${year} — Folio ${enrollmentFolio}`;
       const emailBodyHtml = [
-        `<p>Hola ${guardianFullName || 'Apoderado(a)'},</p>`,
-        `<p>Adjuntamos el comprobante de matrícula del/los estudiante(s) <strong>${studentsLabel}</strong> correspondiente al año <strong>${enrollment?.year || year}</strong>.</p>`,
-        `<p>Folio: <strong>${enrollmentFolio}</strong></p>`,
+        `<p>Hola ${escapeHtml(guardianFullName || 'Apoderado(a)')},</p>`,
+        `<p>Adjuntamos el comprobante de matrícula del/los estudiante(s) <strong>${escapeHtml(studentsLabel)}</strong> correspondiente al año <strong>${escapeHtml(enrollment?.year || year)}</strong>.</p>`,
+        `<p>Folio: <strong>${escapeHtml(enrollmentFolio)}</strong></p>`,
         `<p>Saludos,<br/>Colegio Winterhill</p>`,
       ].join('');
 

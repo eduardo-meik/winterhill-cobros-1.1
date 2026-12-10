@@ -8,6 +8,7 @@ import { SearchBar } from './SearchBar';
 import { usePagination } from '../../hooks/usePagination';
 import { Pagination } from '../ui/Pagination';
 import { deriveStudentStatusFromRecord, getStudentStatusLabel } from '../../utils/studentStatus';
+import { matchesSearch } from '../../utils/search';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useStudentsQuery } from '../../hooks/queries/useStudentsQuery';
@@ -62,20 +63,13 @@ export function StudentsPage() {
 
   // Update Filtering Logic
   const filteredStudents = useMemo(() => {
-    const normalizeText = (text) => text
-      ?.toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-    const searchNormalized = normalizeText(debouncedSearchTerm);
-
     return students.filter(student => {
       const cursoMatch = filters.curso === 'all' ||
         student.curso?.nom_curso === filters.curso;
       const studentStatus = deriveStudentStatusFromRecord(student);
       const statusMatch = filters.status === 'all' || studentStatus === filters.status;
       const searchMatch = !debouncedSearchTerm ||
-        normalizeText(student.whole_name)?.includes(searchNormalized) ||
-        normalizeText(student.run)?.includes(searchNormalized);
+        matchesSearch(debouncedSearchTerm, student.whole_name, student.run);
       const convenioMatch = filters.convenio === 'all' ||
         (filters.convenio === 'Sin convenio' && !student.categoria_social) ||
         student.categoria_social === filters.convenio;

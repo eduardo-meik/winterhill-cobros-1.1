@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "jest",
+    "test:node": "node --test supabase/functions/send-email/index.test.mjs supabase/functions/password-recovery/index.test.mjs api/render-pdf.test.mjs",
+    "test:browser": "node --test api/render-pdf.browser.test.mjs pdf-service/index.browser.test.cjs src/components/ui/HtmlIframePreview.browser.test.mjs src/components/payments/PaymentsPage.browser.test.mjs",
     "e2e:cleanup": "node e2e/playwright/cleanup-e2e-seed.cjs",
     "e2e:student:students": "node e2e/playwright/create-student-video.cjs --flow=students",
     "e2e:student:matricula": "node e2e/playwright/create-student-video.cjs --flow=matricula"
