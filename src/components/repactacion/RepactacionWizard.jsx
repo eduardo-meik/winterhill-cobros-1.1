@@ -17,7 +17,6 @@ import {
 } from '../../services/matricula';
 import { generatePDFFromHTML, downloadPDFBlob } from '../../services/pdfGenerator';
 import { supabase } from '../../services/supabase';
-import { buildGuardianSearchFilter } from '../../utils/search';
 import { isStaffProfile } from '../../constants/roles';
 
 export default function RepactacionWizard() {
@@ -135,8 +134,7 @@ export default function RepactacionWizard() {
   const lastQueryRef = useRef('');
   const searchGuardians = useCallback(async (q) => {
     const term = (q || '').trim();
-    const filter = buildGuardianSearchFilter(term);
-    if (!filter) {
+    if (term.length < 2) {
       searchRequestRef.current += 1;
       setGuardianResults([]);
       return;
@@ -146,13 +144,10 @@ export default function RepactacionWizard() {
     lastQueryRef.current = term;
     try {
       setGuardianSearchLoading(true);
-      const { data, error } = await supabase
-        .from('guardians')
-        .select('id, first_name, last_name, run, email')
-        .or(filter)
-        .order('last_name', { ascending: true })
-        .order('first_name', { ascending: true })
-        .limit(10);
+      const { data, error } = await supabase.rpc('search_guardians', {
+        p_term: term,
+        p_limit: 10,
+      });
       if (error) throw error;
       if (searchRequestRef.current === requestId) {
         setGuardianResults(data || []);

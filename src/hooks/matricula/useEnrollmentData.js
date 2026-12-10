@@ -174,46 +174,30 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
     }
   }, [guardian?.id, enrollment?.id]);
 
-  // Load associated students via student_guardian
+  // Load associated students via student_guardian.
+  // Uses an RPC because `students` RLS only allows staff or the row owner, which
+  // made the embedded join return null and hid every student from the guardian.
+  const [studentsError, setStudentsError] = useState(null);
   const loadAssociatedStudents = useCallback(async () => {
     if (!guardian) return;
-    const { data, error } = await supabase
-      .from('student_guardian')
-      .select(`
-        student_id,
-        students:student_id (
-          id,
-          whole_name,
-          run,
-          curso:cursos (
-            nom_curso,
-            nivel,
-            letra_curso
-          )
-        )
-      `)
-      .eq('guardian_id', guardian.id);
+    const { data, error } = await supabase.rpc('list_guardian_students', {
+      p_guardian_id: guardian.id,
+    });
     if (error) {
       console.error('loadAssociatedStudents error:', error?.message || error);
+      setStudentsError(error.message || 'Error al cargar los estudiantes');
+      setAllMyStudents([]);
       return;
     }
-    const list = (data || [])
-      .map(r => {
-        const s = r.students || {};
-        const c = s.curso || null;
-        const cursoLabel =
-          c?.nom_curso ||
-          (c ? `${c.nivel ?? ''}${c.letra_curso ? ` ${c.letra_curso}` : ''}`.trim() : null) ||
-          null;
-        return {
-          id: s.id,
-          whole_name: s.whole_name,
-          run: s.run,
-          curso: c?.id || undefined,
-          curso_nombre: cursoLabel || undefined,
-        };
-      })
-      .filter(st => Boolean(st.id));
+    setStudentsError(null);
+    const list = (data || []).map(row => ({
+      id: row.student_id,
+      whole_name: row.whole_name,
+      run: row.run,
+      curso: row.curso_id || undefined,
+      curso_nombre: row.curso_nombre || undefined,
+      estado_std: row.estado_std || null,
+    }));
     setAllMyStudents(list);
   }, [guardian]);
 
@@ -277,5 +261,6 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
     handleStudentModalSuccess,
     reloadEnrollmentStudents,
     loadAssociatedStudents,
+    studentsError,
   };
 }

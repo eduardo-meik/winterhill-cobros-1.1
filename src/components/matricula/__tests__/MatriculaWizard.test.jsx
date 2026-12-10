@@ -127,7 +127,14 @@ jest.mock('../../../services/supabase', () => {
     return createBuilder(defaultResponse);
   });
 
-  return { supabase: { from: (table) => mockFrom(table) } };
+  return { supabase: {
+    from: (table) => mockFrom(table),
+    rpc: jest.fn(async (name) => {
+      if (name === 'list_guardian_students') return { data: [], error: null };
+      if (name === 'search_guardians') return { data: [], error: null };
+      return { data: null, error: null };
+    }),
+  } };
 });
 
 const assistedUser = {

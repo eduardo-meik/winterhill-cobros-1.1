@@ -83,6 +83,7 @@ export function MatriculaWizard() {
     setEnrollment,
     students,
     allMyStudents,
+    studentsError,
     availableYearCourses,
     loading: enrollmentLoading,
     setLoading,
@@ -339,6 +340,7 @@ export function MatriculaWizard() {
                 year={year}
                 setYear={setYear}
                 allMyStudents={allMyStudents}
+                studentsError={studentsError}
                 students={students}
                 assistedMode={assistedMode}
                 guardian={guardian}

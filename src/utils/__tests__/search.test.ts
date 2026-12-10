@@ -22,6 +22,13 @@ describe('matchesSearch', () => {
     expect(matchesSearch('maria', 'José Pérez', '12.345.678-9')).toBe(false);
     expect(matchesSearch('', 'anything')).toBe(true);
   });
+
+  it('requires every word but accepts any order', () => {
+    expect(matchesSearch('juan perez', 'Juan', 'Pérez Soto')).toBe(true);
+    expect(matchesSearch('perez juan', 'Juan', 'Pérez Soto')).toBe(true);
+    expect(matchesSearch('soto perez', 'Juan', 'Pérez Soto')).toBe(true);
+    expect(matchesSearch('juan gonzalez', 'Juan', 'Pérez Soto')).toBe(false);
+  });
 });
 
 describe('toPostgrestPattern', () => {

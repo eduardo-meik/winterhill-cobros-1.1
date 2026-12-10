@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../services/supabase';
-import { buildGuardianSearchFilter } from '../../utils/search';
 
 /**
  * Handles assisted-mode guardian search + selection for ADMIN/ASIST staff.
@@ -64,8 +63,7 @@ export function useAssistedMode({
   const lastQueryRef = useRef('');
   const searchGuardians = useCallback(async (q) => {
     const term = (q || '').trim();
-    const filter = buildGuardianSearchFilter(term);
-    if (!filter) {
+    if (term.length < 2) {
       searchRequestRef.current += 1;
       setGuardianResults([]);
       return;
@@ -75,13 +73,12 @@ export function useAssistedMode({
     lastQueryRef.current = term;
     try {
       setGuardianSearchLoading(true);
-      const { data, error } = await supabase
-        .from('guardians')
-        .select('id, first_name, last_name, run, email')
-        .or(filter)
-        .order('last_name', { ascending: true })
-        .order('first_name', { ascending: true })
-        .limit(10);
+      // search_guardians matches every word (any order) over name, surnames, RUN
+      // and email, ignoring accents; ILIKE could not do either.
+      const { data, error } = await supabase.rpc('search_guardians', {
+        p_term: term,
+        p_limit: 10,
+      });
       if (error) throw error;
       // Ignore answers that arrive after a newer search started.
       if (searchRequestRef.current === requestId) {

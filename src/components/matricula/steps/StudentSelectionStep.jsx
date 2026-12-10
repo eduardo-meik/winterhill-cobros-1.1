@@ -20,6 +20,7 @@ export function StudentSelectionStep({
   year,
   setYear,
   allMyStudents,
+  studentsError,
   students,
   assistedMode,
   guardian,
@@ -48,7 +49,15 @@ export function StudentSelectionStep({
           {/* Available students */}
           <div>
             <h3 className="font-medium mb-2 text-sm">Mis Alumnos Asociados</h3>
-            {assistedMode && allMyStudents.length === 0 && (
+            {studentsError && (
+              <div
+                role="alert"
+                className="mb-3 rounded-lg border border-red-200 dark:border-red-700 bg-red-50 dark:bg-red-900/30 p-3 text-xs text-red-800 dark:text-red-200"
+              >
+                No se pudieron cargar los estudiantes: {studentsError}
+              </div>
+            )}
+            {assistedMode && !studentsError && allMyStudents.length === 0 && (
               <div className="mb-3 rounded-lg border border-yellow-200 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/30 p-3 text-xs text-yellow-800 dark:text-yellow-200">
                 <p className="mb-2">
                   Aún no existen estudiantes vinculados a este apoderado. Regístralos para continuar con la matrícula asistida.
@@ -71,6 +80,12 @@ export function StudentSelectionStep({
                       {subtitleParts.length > 0 && (
                         <span className="text-[11px] text-gray-500 truncate">{subtitleParts.join(' | ')}</span>
                       )}
+                      {(st.estado_std || st.run) && (
+                        <span className="text-[11px] text-gray-500 truncate">
+                          {[st.run ? `RUN ${st.run}` : null, st.estado_std || 'sin matrícula']
+                            .filter(Boolean).join(' · ')}
+                        </span>
+                      )}
                     </div>
                     <Button variant="outline" size="xs" onClick={() => handleAddStudent(st.id)}>
                       Agregar
@@ -78,7 +93,9 @@ export function StudentSelectionStep({
                   </li>
                 );
               })}
-              {allMyStudents.length === 0 && <li className="text-gray-500">No hay alumnos asociados</li>}
+              {allMyStudents.length === 0 && !studentsError && (
+                <li className="text-gray-500">Sin estudiantes matriculados asociados</li>
+              )}
             </ul>
           </div>
 

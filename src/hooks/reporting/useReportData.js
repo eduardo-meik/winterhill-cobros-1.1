@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../services/supabase';
 import { useAcademicYear } from '../../contexts/AcademicYearContext';
+import { parseCalendarDate } from '../../services/feeService';
+
+const FEE_PAGE_SIZE = 1000;
 
 const buildDefaultFilters = (year) => ({
   status: 'all',
@@ -54,22 +57,26 @@ export function useReportData() {
     );
   }, [data, filters.status, filters.students, filters.courses]);
 
-  // MJ-03: Compute debt summary per guardian from fee data
+  // MJ-03: Compute debt summary per guardian from fee data.
+  // Becas (es_beca) are not debt for the family (client decision), dates are calendar
+  // dates, and cancelled fees are skipped.
   const guardianDebtMap = useMemo(() => {
     if (!data.length || !Object.keys(studentGuardianMap).length) return {};
     const map = {};
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     data.forEach(fee => {
-      if (fee.status === 'cancelled') return;
+      if (fee.status === 'cancelled' || fee.es_beca === true) return;
       const studentId = fee.student_id || fee.student?.id;
       if (!studentId) return;
       const guardianIds = studentGuardianMap[studentId] || [];
       const amt = Number(fee.amount) || 0;
+      const dueDate = parseCalendarDate(fee.due_date);
       guardianIds.forEach(gid => {
         if (!map[gid]) map[gid] = { paid: 0, pending: 0, overdue: 0, total: 0 };
         map[gid].total += amt;
         if (fee.status === 'paid') map[gid].paid += amt;
-        else if (new Date(fee.due_date) < today) map[gid].overdue += amt;
+        else if (dueDate && dueDate < today) map[gid].overdue += amt;
         else map[gid].pending += amt;
       });
     });
@@ -118,11 +125,11 @@ export function useReportData() {
         query = query.eq('status', currentFilters.status);
       }
 
-      // Year filter at DB level
+      // Year filter at DB level: the academic year, not the calendar year.
       if (currentFilters.year && currentFilters.year !== 'all') {
         query = query.eq('year_academico', parseInt(currentFilters.year));
       } else {
-        query = query.eq('year_academico', new Date().getFullYear());
+        query = query.eq('year_academico', academicYear);
       }
 
       // Date filters
@@ -150,10 +157,38 @@ export function useReportData() {
         }
       }
 
-      // Execute the base query with all possible database filters
-      const { data: feesData, error: feesError } = await query;
-
-      if (feesError) throw feesError;
+      // Execute the base query, paging until every matching fee is loaded.
+      // A single request is capped (1.000 rows) and would silently truncate totals.
+      const allFees = [];
+      const seenIds = new Set();
+      let expectedTotal = null;
+      let start = 0;
+      while (true) {
+        const { data: page, error: pageError, count } = await Promise.resolve(
+          query.range(start, start + FEE_PAGE_SIZE - 1)
+        );
+        if (pageError) throw pageError;
+        if (typeof count !== 'number' || !Array.isArray(page)) {
+          throw new Error('No se pudo verificar el total de aranceles');
+        }
+        if (expectedTotal !== null && count !== expectedTotal) {
+          throw new Error('Los aranceles cambiaron durante la carga');
+        }
+        expectedTotal = count;
+        for (const fee of page) {
+          if (!fee.id || seenIds.has(fee.id)) {
+            throw new Error('Se detectaron aranceles duplicados durante la carga');
+          }
+          seenIds.add(fee.id);
+        }
+        allFees.push(...page);
+        if (allFees.length === expectedTotal) break;
+        if (page.length === 0 || allFees.length > expectedTotal) {
+          throw new Error('La carga de aranceles está incompleta');
+        }
+        start += page.length;
+      }
+      const feesData = allFees;
 
       if (import.meta.env.DEV) console.log(`Initial query returned ${feesData?.length} records`);
 
@@ -171,25 +206,18 @@ export function useReportData() {
       // Apply post-query filters
       let result = [...feesData];
 
-      // Apply month filter if specified
+      // Apply month filter if specified (calendar month of the due date)
       if (currentFilters.month && currentFilters.month !== 'all') {
         result = result.filter(fee => {
-          if (!fee.due_date) return false;
-          const dueDate = new Date(fee.due_date);
-          const month = (dueDate.getMonth() + 1).toString();
-          return month === currentFilters.month;
+          const dueDate = parseCalendarDate(fee.due_date);
+          if (!dueDate) return false;
+          return (dueDate.getMonth() + 1).toString() === currentFilters.month;
         });
       }
 
-      // Apply year filter if specified
-      if (currentFilters.year && currentFilters.year !== 'all') {
-        result = result.filter(fee => {
-          if (!fee.due_date) return false;
-          const dueDate = new Date(fee.due_date);
-          const year = dueDate.getFullYear().toString();
-          return year === currentFilters.year;
-        });
-      }
+      // The academic year is filtered at DB level with `year_academico`. It must not
+      // be re-filtered by the calendar year of due_date: a 2027 installment can be
+      // due in January 2028 and would disappear from the report.
 
       // Apply guardian filter
       if (currentFilters.guardians && currentFilters.guardians.length > 0) {

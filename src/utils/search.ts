@@ -40,14 +40,12 @@ export function buildGuardianSearchFilter(term: string): string | null {
   ].join(',');
 }
 
-/** True when any field matches the term, ignoring case, accents and RUN separators. */
+/** True when every word of the term matches some field; accents and RUN separators are ignored. */
 export function matchesSearch(term: string, ...fields: unknown[]): boolean {
-  const needle = normalizeSearchText(term);
-  if (!needle) return true;
-  const runNeedle = normalizeRun(term);
-  return fields.some((field) => {
-    const text = normalizeSearchText(field);
-    if (text.includes(needle)) return true;
-    return runNeedle.length >= 2 && normalizeRun(field).includes(runNeedle);
-  });
+  const tokens = normalizeSearchText(term).split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = normalizeSearchText(fields.map((field) => field ?? '').join(' '));
+  if (tokens.every((token) => haystack.includes(token))) return true;
+  const runHaystack = normalizeRun(fields.map((field) => field ?? '').join(' '));
+  return tokens.every((token) => runHaystack.includes(token));
 }

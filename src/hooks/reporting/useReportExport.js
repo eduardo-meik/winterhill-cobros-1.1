@@ -3,17 +3,33 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { PDFReport } from '../../components/reporting/PDFReport';
 import { generateLibroMatriculaReport, generateFiconReport, generateChequesReport } from '../../services/reporting';
+import { parseCalendarDate } from '../../services/feeService';
 
-function calculateSummaryData(data) {
+/**
+ * Debt summary for reports. Becas (`es_beca`) are excluded from debt by client
+ * decision, and the overdue condition is computed from calendar dates instead of
+ * the stored status, which nothing recalculates.
+ */
+export function calculateSummaryData(data) {
   if (!data || data.length === 0) {
     return { totalPaid: 0, totalPending: 0, totalOverdue: 0, paymentCount: 0, delinquencyRate: "0.0" };
   }
 
-  const totalPaid = data.filter(item => item.status === 'paid').reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-  const totalPending = data.filter(item => item.status === 'pending').reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-  const totalOverdue = data.filter(item => item.status === 'overdue').reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-  const overdueFees = data.filter(item => item.status === 'overdue').length;
-  const activeFees = data.filter(item => item.status !== 'cancelled').length;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const countable = data.filter(item => item && item.status !== 'cancelled' && item.es_beca !== true);
+  const amount = item => parseFloat(item.amount || 0) || 0;
+  const isOverdue = item => {
+    if (item.status === 'paid') return false;
+    const due = parseCalendarDate(item.due_date);
+    return Boolean(due && due < today);
+  };
+
+  const totalPaid = countable.filter(item => item.status === 'paid').reduce((sum, item) => sum + amount(item), 0);
+  const totalPending = countable.filter(item => item.status !== 'paid' && !isOverdue(item)).reduce((sum, item) => sum + amount(item), 0);
+  const totalOverdue = countable.filter(isOverdue).reduce((sum, item) => sum + amount(item), 0);
+  const overdueFees = countable.filter(isOverdue).length;
+  const activeFees = countable.length;
   const delinquencyRate = activeFees > 0 ? ((overdueFees / activeFees) * 100).toFixed(1) : "0.0";
 
   return { totalPaid, totalPending, totalOverdue, paymentCount: data.length, delinquencyRate };
