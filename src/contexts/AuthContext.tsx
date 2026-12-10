@@ -260,23 +260,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const resetPassword = async (email: string) => {
     setState(prev => ({ ...prev, loading: true }));
     try {
-      const functionUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/password-recovery`;
-      const response = await fetch(functionUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+      // supabase-js adds the project apikey (and the caller token when present),
+      // which the deployed function needs because JWT verification is enabled.
+      const { data: result, error } = await supabase.functions.invoke('password-recovery', {
+        body: { email },
       });
-      const result = await response.json();
 
-      if (!response.ok) {
-        const errorMessage = result.error || `Error HTTP ${response.status}: ${response.statusText}` || 'Error al enviar el correo de recuperación.';
-        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${errorMessage}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, responseStatus: response.status, errorDetails: result.error });
+      if (error) {
+        const errorMessage = result?.error || error.message || 'Error al enviar el correo de recuperación.';
+        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${errorMessage}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, errorDetails: result?.error });
         toast.error(errorMessage);
         throw new Error(errorMessage);
       }
+      if (result?.error) {
+        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${result.error}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, errorDetails: result.error });
+        toast.error(result.error);
+        throw new Error(result.error);
+      }
       
       Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_SUCCESS, `Password reset email initiated successfully for: ${email}`, undefined, 'resetPassword', { level: 'INFO', area: 'AUTH', email });
-      toast.success(result.message || 'Si el correo existe, recibirás un enlace para restablecer tu contraseña.');
+      toast.success(result?.message || 'Si el correo existe, recibirás un enlace para restablecer tu contraseña.');
 
     } catch (error: any) { 
       const errorMessage = error.message || 'Ocurrió un error inesperado al solicitar el restablecimiento de contraseña.';

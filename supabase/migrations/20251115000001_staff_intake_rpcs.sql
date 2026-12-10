@@ -1,16 +1,18 @@
 -- Staff RPCs to manage guardian intake surveys (admin upsert/submit)
 -- Variant 1: prefer RPCs over widening RLS on guardian_intake_surveys.
 
--- Helper: is_staff() already created in finalize_enrollment migration; redefine safely
+-- Helper: is_staff() already created in finalize_enrollment migration; redefine safely.
+-- Must match the active production definition: profiles.role stores lowercase values.
 CREATE OR REPLACE FUNCTION public.is_staff()
 RETURNS boolean
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.profiles p
-    WHERE p.id = auth.uid() AND p.role IN ('ADMIN','ASIST')
+    WHERE p.id = auth.uid() AND p.role IN ('admin','asist')
   );
 $$;
 

@@ -1,4 +1,5 @@
-// supabase/functions/request-password-reset/index.ts
+// supabase/functions/password-recovery/index.ts
+// Deployed endpoint name: password-recovery (called by src/contexts/AuthContext.tsx).
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2";
 
@@ -68,9 +69,10 @@ Deno.serve(async (req: Request) => {
 
   if (error) {
     console.error("Supabase reset password error:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+    // Do not reveal whether the address exists; the client shows this message.
+    return new Response(JSON.stringify({ error: "No se pudo procesar la solicitud de recuperación. Intente nuevamente más tarde." }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      status: (error as any).status || 400, 
+      status: 400,
     });
   }
 

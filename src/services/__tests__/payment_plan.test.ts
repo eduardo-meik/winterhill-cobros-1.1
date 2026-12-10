@@ -90,15 +90,21 @@ describe('buildEnrollmentPaymentPlan', () => {
     }
   });
 
-  it('returns null when required fields are missing', () => {
-    const plan = buildEnrollmentPaymentPlan({
+  it('returns a zero plan for prioritario and null only when the year is missing', () => {
+    const prioritario = buildEnrollmentPaymentPlan({
       enrollmentYear: 2025,
-      economic: {
-        cantidad_cuotas: '',
-        dia_vencimiento: ''
-      }
+      economic: { cantidad_cuotas: '', dia_vencimiento: '' },
     });
+    expect(prioritario).toMatchObject({ n_cuotas: 0, monto_total: 0, cuotas: [] });
 
-    expect(plan).toBeNull();
+    expect(buildEnrollmentPaymentPlan({
+      enrollmentYear: 0,
+      economic: { colegiatura_anual: 100, cantidad_cuotas: 2, dia_vencimiento: 5 },
+    })).toBeNull();
+
+    expect(buildEnrollmentPaymentPlan({
+      enrollmentYear: 2025,
+      economic: { colegiatura_anual: 100, cantidad_cuotas: 0, dia_vencimiento: 5 },
+    })).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MatriculaWizard } from '../MatriculaWizard';
 import * as matriculaService from '../../../services/matricula';
 
@@ -71,6 +72,12 @@ jest.mock('../../../services/matricula', () => ({
   createPrestacionDocument: jest.fn(),
   ensureEnrollmentDocuments: jest.fn(),
   saveChequesForEnrollment: jest.fn(),
+  listAllRecentEnrollments: jest.fn().mockResolvedValue([]),
+  listGuardianEnrollments: jest.fn().mockResolvedValue([]),
+  getChequesForEnrollment: jest.fn().mockResolvedValue([]),
+  syncEnrollmentStudentCourses: jest.fn().mockResolvedValue({ updated: 0, skipped: 0 }),
+  approveEnrollmentPaymentPlans: jest.fn(),
+  fetchCurrentApprovedPlan: jest.fn().mockResolvedValue(null),
 }));
 
 jest.mock('../../../services/autorizacionDescuento', () => ({
@@ -144,9 +151,20 @@ beforeEach(() => {
   matriculaService.buildEnrollmentPaymentPlan.mockReturnValue({ schedule: [] });
 });
 
+function renderWizard() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MatriculaWizard />
+    </QueryClientProvider>
+  );
+}
+
 describe('MatriculaWizard assisted modals', () => {
   test('shows guardian creation shortcut while searching in assisted mode', async () => {
-    render(<MatriculaWizard />);
+    renderWizard();
     const button = await screen.findByRole('button', { name: '➕ Nuevo apoderado' });
     expect(button).toBeInTheDocument();
   });
@@ -164,7 +182,11 @@ describe('MatriculaWizard assisted modals', () => {
       },
     });
 
-    render(<MatriculaWizard />);
+    renderWizard();
+
+    // A known guardian opens the enrollment dashboard first.
+    const start = await screen.findByRole('button', { name: /Iniciar Nueva Matrícula/ });
+    start.click();
 
     await waitFor(() => {
       expect(screen.getByText('Mis Alumnos Asociados')).toBeInTheDocument();

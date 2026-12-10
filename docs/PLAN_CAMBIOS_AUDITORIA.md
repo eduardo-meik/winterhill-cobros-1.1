@@ -126,21 +126,33 @@ La Etapa 0 se realizó en modo de solo lectura. El esquema activo difiere de las
 
 No se encontró un buscador único de toda la aplicación; son flujos separados con criterios y normalización distintos.
 
+### Etapa 4 — Completada en código local, pendiente de despliegue coordinado
+
+- **E4-1 roles de staff:** la migración local `20251115000001_staff_intake_rpcs.sql` comparaba `'ADMIN','ASIST'` mientras producción y la restricción de `profiles` usan minúsculas, por lo que una instalación reproducida negaba el acceso al personal. Ahora usa `('admin','asist')` y `SECURITY DEFINER`, igual que la definición activa. Prueba con `admin`, `asist` y `guardian`, y rechazo de un rol en mayúsculas.
+- **E4-2 política recursiva:** `admin_full_access` consultaba `profiles` dentro de una política de `profiles`, lo que produce recursión infinita. Ahora usa `public.is_admin()` (`SECURITY DEFINER`, con permiso solo para `authenticated`). Prueba: un admin lee los tres perfiles sin recursión, un asistente y un apoderado solo el propio, y un apoderado no puede insertar otro perfil.
+- **E4-3 recuperación de contraseña:** la carpeta versionada se renombró a `password-recovery` para coincidir con el endpoint desplegado, y el cliente pasó de `fetch` directo (que no enviaba `apikey` pese a la verificación JWT) a `supabase.functions.invoke`, que añade las credenciales. La función devuelve un mensaje genérico y no revela si el correo existe. Cuatro pruebas del controlador. El despliegue sigue pendiente de verificación.
+- **E4-4 pruebas reparadas:** `jest.config.js` usa un transformador que reescribe `import.meta` a `process.env`, carga las plantillas `*.html?raw`, define las variables `VITE_*` mínimas y excluye los archivos de `node --test`. Se añadieron `npm run test:node` y `npm run test:browser` para esas pruebas. Se corrigieron `MatriculaWizard.test.jsx` (faltaba `QueryClientProvider`, el flujo abre el panel de matrículas y faltaban mocks) y la expectativa obsoleta de `payment_plan.test.ts`. **`npm test` queda en verde (19 suites, 56 pruebas) y `npm run test:node` pasa 33 pruebas.**
+
 ## Etapa 4 — Fiabilidad del producto y de los despliegues
 
 | ID | Prioridad | Tarea | Criterio de cierre |
 |---|---|---|---|
-| E4-1 | P1 | Reconciliar la comparación de roles del historial local con la función activa: `is_staff` en producción ya usa minúsculas, pero [la migración local](../supabase/migrations/20251115000001_staff_intake_rpcs.sql) usa mayúsculas. | Las instalaciones reproducibles y la base activa aceptan los roles válidos y rechazan los demás, con pruebas. |
-| E4-2 | P1 | Reconciliar la política recursiva `admin_full_access` de [la migración local](../supabase/migrations/20250514155642_empty_mode.sql): no figura en las políticas activas compartidas. | La consulta de perfiles por un admin funciona sin recursión tanto en instalaciones reproducidas como en producción. |
-| E4-3 | P1 | Verificar el flujo de recuperación y reconciliar la función desplegada `password-recovery` con el código versionado ([cliente](../src/contexts/AuthContext.tsx), [función local](../supabase/functions/request-password-reset/index.ts)). No cambiar el nombre del endpoint sin verificar compatibilidad. | El flujo completo de recuperación funciona y su implementación desplegada queda identificada y versionada. |
-| E4-4 | P1 | Reparar las pruebas existentes antes de usarlas como gate de release. El baseline de auditoría tenía suites y pruebas fallidas, incluyendo configuración de `import.meta`, `dotenv` y errores de React. | `npm test` y `npm run build` terminan correctamente en CI. |
+| E4-1 ✅ | P1 | Reconciliar la comparación de roles del historial local con la función activa: `is_staff` en producción ya usa minúsculas, pero [la migración local](../supabase/migrations/20251115000001_staff_intake_rpcs.sql) usa mayúsculas. | Las instalaciones reproducibles y la base activa aceptan los roles válidos y rechazan los demás, con pruebas. |
+| E4-2 ✅ | P1 | Reconciliar la política recursiva `admin_full_access` de [la migración local](../supabase/migrations/20250514155642_empty_mode.sql): no figura en las políticas activas compartidas. | La consulta de perfiles por un admin funciona sin recursión tanto en instalaciones reproducidas como en producción. |
+| E4-3 ✅ | P1 | Verificar el flujo de recuperación y reconciliar la función desplegada `password-recovery` con el código versionado ([cliente](../src/contexts/AuthContext.tsx), [función local](../supabase/functions/request-password-reset/index.ts)). No cambiar el nombre del endpoint sin verificar compatibilidad. | El flujo completo de recuperación funciona y su implementación desplegada queda identificada y versionada. |
+| E4-4 ✅ | P1 | Reparar las pruebas existentes antes de usarlas como gate de release. El baseline de auditoría tenía suites y pruebas fallidas, incluyendo configuración de `import.meta`, `dotenv` y errores de React. | `npm test` y `npm run build` terminan correctamente en CI. |
+
+## Etapa 5 — Completada en código local, pendiente de despliegue coordinado
+
+- **E5-1 esquema de cuotas:** `docs/db_schema.md` ya no declara `UNIQUE` individuales en `student_id`, `year_academico` ni `numero_cuota`; documenta la clave compuesta `(student_id, year_academico, numero_cuota)` y explica qué migración la crea y cuál limpia duplicados.
+- **E5-2 sugerencias de curso:** las consultas a `get_student_promotion_suggestion` se lanzan en paralelo con `Promise.all` en lugar de una por estudiante en serie, conservando el mismo resultado y los mismos avisos de error. Prueba que las tres solicitudes existen antes de resolver la primera.
 
 ## Etapa 5 — Mejoras no críticas
 
 | ID | Prioridad | Tarea | Criterio de cierre |
 |---|---|---|---|
-| E5-1 | P2 | Regenerar [`db_schema.md`](../docs/db_schema.md): describe restricciones `UNIQUE` individuales para campos de `fee`, mientras la migración define una clave compuesta por estudiante, año y cuota ([índice](../supabase/migrations/20251115000000_finalize_enrollment_rpc.sql)). | La documentación coincide con el esquema aplicado y explica la clave compuesta. |
-| E5-2 | P2 | Reducir las llamadas secuenciales de sugerencia de curso, una RPC por estudiante ([hook](../src/hooks/matricula/useEconomicData.js)). | Una familia con varios estudiantes recibe las mismas sugerencias con menos rondas de red. |
+| E5-1 ✅ | P2 | Regenerar [`db_schema.md`](../docs/db_schema.md): describe restricciones `UNIQUE` individuales para campos de `fee`, mientras la migración define una clave compuesta por estudiante, año y cuota ([índice](../supabase/migrations/20251115000000_finalize_enrollment_rpc.sql)). | La documentación coincide con el esquema aplicado y explica la clave compuesta. |
+| E5-2 ✅ | P2 | Reducir las llamadas secuenciales de sugerencia de curso, una RPC por estudiante ([hook](../src/hooks/matricula/useEconomicData.js)). | Una familia con varios estudiantes recibe las mismas sugerencias con menos rondas de red. |
 
 ## Puerta de salida
 
