@@ -165,6 +165,14 @@ Diagnóstico contra el código y correcciones de los cuatro ítems.
 - **Ítem 4 — Prioritarios como deudores:** según la decisión del cliente, las cuotas con `es_beca` se excluyen del cálculo de deuda. Además los reportes ahora calculan el vencimiento con fechas de calendario (antes `new Date(due_date)` marcaba un día antes en Chile), usan el estado recalculado en lugar del `status` almacenado y cargan todas las páginas de aranceles: antes se truncaban en 1.000 filas sobre 6.316 cuotas reales. Tres pruebas de resumen (beca excluida, vencimiento por fecha, canceladas).
 - **Validación:** pruebas SQL de las dos RPC en base desechable, `npm test` en verde (21 suites, 61 pruebas), `npm run test:node` con 33 pruebas y `npm run build` correcto. **Nada desplegado:** las RPC y la migración requieren aplicar en Supabase.
 
+## Despliegue en producción — parcial
+
+- **Aplicado por MCP el 2026-12-09** (10 migraciones de la auditoría, registradas en `supabase_migrations.schema_migrations`): `20261209093011` → `20261210003636`, `20261209093012` → `…3658`, `20261209110000` → `…3700`, `20261209110001` → `…3702`, `20261209110002` → `…3705`, `20261209130000` → `…3719`, `20261209130001` → `…3721`, `20261209140000` → `…3723`, `20261209150000` → `…3726`, `20261209160000` → `…3727`. El servidor MCP asigna la versión por marca de tiempo, no el nombre del archivo.
+- **Verificado en producción:** existe el disparador `protect_profile_role`; hay 3 políticas restrictivas en `fee`; `anon` ya no puede ejecutar `ensure_guardian_for_user` ni `guardian_portal_bootstrap`; `authenticated` ya no ejecuta la función de rate limit; existen la tabla `enrollment_payment_plan_versions`, la columna `enrollment_documents.plan_version_id` y las cinco funciones nuevas. Las 6.316 cuotas siguen intactas y no se creó un índice único redundante (ya existía `fee_student_year_num_unique`).
+- **No aplicado:** `20261209124500_allow_cancelled_fees.sql`, porque su origen no está verificado. Sin ella, el estado `cancelled` no puede guardarse en `fee`, aunque el código ya lo contempla.
+- **Riesgo abierto:** `finalize_enrollment` exige ahora un plan aprobado y el frontend desplegado todavía no los crea. Una matrícula finalizada desde la versión publicada fallará con `PLAN_MISSING` hasta desplegar el frontend o aplicar una excepción temporal solo para `admin`/`asist`.
+- **Pendiente de despliegue:** frontend (Vercel/Netlify), funciones Edge `send-email` y `password-recovery`, y las variables `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `PDF_SERVICE_TOKEN` del servicio PDF.
+
 ## Puerta de salida
 
 1. No ejecutar cambios de datos hasta completar E0-1 y revisar las excepciones de E0-2.

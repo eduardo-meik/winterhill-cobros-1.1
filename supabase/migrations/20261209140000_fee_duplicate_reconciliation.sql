@@ -66,8 +66,29 @@ REVOKE ALL ON FUNCTION public.e2_cleanup_duplicate_fees() FROM PUBLIC, anon, aut
 
 SELECT public.e2_cleanup_duplicate_fees();
 
-CREATE UNIQUE INDEX IF NOT EXISTS ux_fee_student_year_cuota
-  ON public.fee(student_id, year_academico, numero_cuota)
-  WHERE student_id IS NOT NULL AND year_academico IS NOT NULL AND numero_cuota IS NOT NULL;
+-- Production already enforces this key with a UNIQUE constraint, so only create
+-- the index when no equivalent unique index exists (avoid a redundant duplicate).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_index i
+      JOIN pg_class c ON c.oid = i.indrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public'
+       AND c.relname = 'fee'
+       AND i.indisunique
+       AND (
+         SELECT array_agg(a.attname::text ORDER BY a.attname::text)
+           FROM unnest(i.indkey) AS k(attnum)
+           JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+       ) = ARRAY['numero_cuota', 'student_id', 'year_academico']
+  ) THEN
+    CREATE UNIQUE INDEX ux_fee_student_year_cuota
+      ON public.fee(student_id, year_academico, numero_cuota)
+      WHERE student_id IS NOT NULL AND year_academico IS NOT NULL AND numero_cuota IS NOT NULL;
+  END IF;
+END;
+$$;
 
 COMMIT;
