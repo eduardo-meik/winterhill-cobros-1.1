@@ -406,7 +406,7 @@ export default function RepactacionWizard() {
                             onChange={e => toggleDebtItem(it.id, e.target.checked)}
                           />
                         </td>
-                        <td className="p-2">{it.student_id?.slice(0, 8) || '—'}</td>
+                        <td className="p-2">{it.student_name || it.student_id?.slice(0, 8) || '—'}</td>
                         <td className="p-2">{it.numero_cuota ?? '—'}</td>
                         <td className="p-2">
                           {it.due_date ? new Date(it.due_date).toLocaleDateString('es-CL') : '—'}
