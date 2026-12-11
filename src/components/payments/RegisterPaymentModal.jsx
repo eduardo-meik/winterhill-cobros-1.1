@@ -42,6 +42,12 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
   const isFreePayment = watch('is_free_payment');
   const permissions = usePermissions();
   const queryClient = useQueryClient();
+  const currentCalendarYear = new Date().getFullYear();
+
+  // Misma regla que Aranceles: ASIST solo opera desde el año actual; ADMIN, cualquiera.
+  const canManageYear = (year) =>
+    Number.isFinite(Number(year)) &&
+    (permissions.isAdmin() || Number(year) >= currentCalendarYear);
 
   // State for cuota management
   const [availableCuotas, setAvailableCuotas] = useState([]);
@@ -81,32 +87,35 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
     try {
       setIsLoadingCuotas(true);
 
-      const targetAcademicYear = Number.isFinite(Number(academicYear))
-        ? Number(academicYear)
-        : new Date().getFullYear();
-      // Fetch existing fee records for this student to identify cuotas
+      // Sin filtro por año: el cajero cobra lo que el alumno debe, no lo que diga el
+      // selector del header. El año de cada cuota viaja en la opción elegida.
+      // El año del selector solo abre la lista cuando el alumno no tiene cuotas.
       const { data: fees, error } = await supabase
         .from('fee')
-        .select('numero_cuota, amount, status, due_date, payment_date')
+        .select('numero_cuota, amount, status, due_date, payment_date, year_academico')
         .eq('student_id', selectedStudentId)
-        .eq('year_academico', targetAcademicYear)
+        .order('year_academico', { ascending: true })
         .order('numero_cuota', { ascending: true });
 
       if (error) throw error;
 
-      // Process fees to identify available, paid, and pending cuotas
+      // Un alumno puede tener la cuota 5 en 2026 y en 2027: la clave lleva el año.
       const cuotaMap = new Map();
       fees?.forEach(fee => {
-        if (fee.numero_cuota) {
-          const existing = cuotaMap.get(fee.numero_cuota);
-          if (!existing || (fee.status === 'paid' && existing.status !== 'paid')) {
-            cuotaMap.set(fee.numero_cuota, fee);
-          }
+        if (!fee.numero_cuota) return;
+        const feeYear = Number(fee.year_academico) || new Date(fee.due_date).getFullYear();
+        if (!Number.isFinite(feeYear) || !canManageYear(feeYear)) return;
+        const key = `${feeYear}:${fee.numero_cuota}`;
+        const existing = cuotaMap.get(key);
+        if (!existing || (fee.status === 'paid' && existing.status !== 'paid')) {
+          cuotaMap.set(key, { ...fee, feeYear });
         }
       });
 
       const processedCuotas = Array.from(cuotaMap.values()).map(fee => ({
         numero: fee.numero_cuota,
+        year: fee.feeYear,
+        value: `${fee.feeYear}:${fee.numero_cuota}`,
         amount: fee.amount,
         status: fee.status,
         due_date: fee.due_date,
@@ -138,8 +147,7 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
       return;
     }
 
-    const cuotaNumber = parseInt(selectedNumeroCuota);
-    const selectedCuota = availableCuotas.find(c => c.numero === cuotaNumber);
+    const selectedCuota = availableCuotas.find(c => c.value === String(selectedNumeroCuota));
 
     if (!selectedCuota) {
       setValidationMessage('⚠️ Esta cuota no existe en el sistema para este estudiante');
@@ -173,6 +181,8 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
 
   const onSubmit = async (data) => {
     try {
+      let selectedCuota = null;
+
       // Validation before submission
       if (!isFreePayment) {
         if (!data.numero_cuota) {
@@ -180,8 +190,7 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
           return;
         }
 
-        const cuotaNumber = parseInt(data.numero_cuota);
-        const selectedCuota = availableCuotas.find(c => c.numero === cuotaNumber);
+        selectedCuota = availableCuotas.find(c => c.value === String(data.numero_cuota)) || null;
 
         if (!selectedCuota) {
           toast.error('La cuota seleccionada no es válida');
@@ -214,15 +223,14 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
         notes: data.notes,
         num_boleta: data.num_boleta,
         mov_bancario: data.mov_bancario,
-        // Ensure DB NOT NULL column is satisfied
-        year_academico: Number.isFinite(Number(academicYear))
-          ? Number(academicYear)
-          : new Date().getFullYear()
+        // El año sale de la cuota elegida; el del header solo aplica a pagos libres.
+        year_academico: selectedCuota?.year
+          ?? (Number.isFinite(Number(academicYear)) ? Number(academicYear) : currentCalendarYear)
       };
 
       // Add numero_cuota if not a free payment
-      if (!isFreePayment && data.numero_cuota) {
-        paymentData.numero_cuota = parseInt(data.numero_cuota);
+      if (!isFreePayment && selectedCuota) {
+        paymentData.numero_cuota = selectedCuota.numero;
       }
 
       // Add free payment indicator in notes if applicable
@@ -231,8 +239,8 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
       }
 
       // If it's NOT a free payment, try to update an existing cuota row first to avoid duplicates
-      if (!isFreePayment && data.numero_cuota) {
-        const cuotaNumber = parseInt(data.numero_cuota);
+      if (!isFreePayment && paymentData.numero_cuota) {
+        const cuotaNumber = paymentData.numero_cuota;
 
         // Look for an existing fee row for this student and cuota (prefer a non-paid one)
         const { data: existingRows, error: findErr } = await supabase
@@ -339,7 +347,9 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
           feeId,
           studentName: student?.whole_name || `${student?.first_name || ''} ${student?.apellido_paterno || ''} ${student?.apellido_materno || ''}`.trim(),
           courseName: student?.curso?.nom_curso || null,
-          numeroCuota: isFreePayment ? (data.numero_cuota ? parseInt(data.numero_cuota) : null) : parseInt(data.numero_cuota),
+          numeroCuota: isFreePayment
+            ? (data.numero_cuota ? parseInt(data.numero_cuota) : null)
+            : paymentData.numero_cuota,
           yearAcademico: paymentData.year_academico,
           amount: paymentData.amount,
           paymentDate: paymentData.payment_date,
@@ -460,11 +470,11 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
                             <option value="">Seleccionar cuota...</option>
                             {availableCuotas.map((cuota) => (
                               <option 
-                                key={cuota.numero} 
-                                value={cuota.numero}
+                                key={cuota.value} 
+                                value={cuota.value}
                                 disabled={!cuota.isPending}
                               >
-                                Cuota {cuota.numero} - ${cuota.amount.toLocaleString()} 
+                                Cuota {cuota.numero} · {cuota.year} · ${cuota.amount.toLocaleString()} 
                                 {cuota.isPaid ? ' (PAGADA)' : ''} 
                                 {cuota.isPending ? ' (PENDIENTE)' : ''}
                                 {cuota.status === 'cancelled' ? ' (ANULADA)' : ''}
@@ -476,7 +486,7 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
                           {selectedCuotaInfo && (
                             <div className="mt-2 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
                               <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                Información de la Cuota {selectedCuotaInfo.numero}
+                                Información de la Cuota {selectedCuotaInfo.numero} · {selectedCuotaInfo.year}
                               </h4>
                               <div className="text-sm text-gray-600 dark:text-gray-400">
                                 <p>Monto: ${selectedCuotaInfo.amount.toLocaleString()}</p>
@@ -507,7 +517,10 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
                       ) : (
                         <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
                           <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                            No se encontraron cuotas para este estudiante. Puede marcar como "pago libre" para registrar el pago.
+                            No se encontraron cuotas para este estudiante en los años que puedes gestionar.
+                            {permissions.showFreePaymentOption
+                              ? ' Puede marcar como "pago libre" para registrar el pago.'
+                              : ' Revisa el año seleccionado en la barra superior o consulta con administración.'}
                           </p>
                         </div>
                       )}
