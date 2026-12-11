@@ -1,9 +1,8 @@
-import React, { useMemo } from 'react';
 import { Card, CardHeader, CardContent } from '../../ui/Card';
 import { ChartSkeleton } from '../../ui/Skeleton';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { useFeesQuery } from '../../../hooks/queries/useFeesQuery';
-import { format, parseISO, startOfMonth } from 'date-fns';
+import { useDashboardSummaryQuery } from '../../../hooks/queries/useDashboardSummaryQuery';
+import { monthLabel } from '../../../utils/chartMonths';
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -27,35 +26,13 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 export function DebtTrendChart({ academicYear }) {
-  const { data: fees = [], isLoading: loading } = useFeesQuery();
+  const { data: summary, isLoading: loading } = useDashboardSummaryQuery(academicYear);
 
-  const data = useMemo(() => {
-    const pendingFees = fees.filter(f => (f.status === 'pending' || f.status === 'overdue') && feeHasValidDueDate(f));
-
-    const monthlyData = pendingFees.reduce((acc, fee) => {
-      const monthKey = startOfMonth(parseISO(fee.due_date)).toISOString();
-      if (!acc[monthKey]) {
-        acc[monthKey] = {
-          month: format(parseISO(fee.due_date), 'MMM yyyy'),
-          overdue: 0,
-          pending: 0
-        };
-      }
-
-      const amount = parseFloat(fee.amount);
-      if (fee.status === 'overdue') {
-        acc[monthKey].overdue += amount;
-      } else {
-        acc[monthKey].pending += amount;
-      }
-
-      return acc;
-    }, {});
-
-    return Object.entries(monthlyData)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, v]) => v);
-  }, [fees]);
+  const data = (summary?.debtTrend ?? []).map(row => ({
+    month: monthLabel(row.month),
+    overdue: Number(row.overdue),
+    pending: Number(row.pending),
+  }));
 
   if (loading) {
     return <ChartSkeleton title="Tendencia de Deuda" />;
@@ -116,8 +93,4 @@ export function DebtTrendChart({ academicYear }) {
       </CardContent>
     </Card>
   );
-}
-
-function feeHasValidDueDate(fee) {
-  return typeof fee?.due_date === 'string' && fee.due_date.trim() !== '';
 }
