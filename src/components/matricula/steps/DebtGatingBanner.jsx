@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import {
@@ -7,6 +7,7 @@ import {
   createDebtPagareDocument,
   sha256,
 } from '../../../services/matricula';
+import { summarizeDebtByYear, formatDueDate } from '../../../utils/debtSummary';
 import toast from 'react-hot-toast';
 
 /**
@@ -41,7 +42,18 @@ export function DebtGatingBanner({
 }) {
   const navigate = useNavigate();
   const [showDebtGenerator, setShowDebtGenerator] = useState(false);
+  const [showDetail, setShowDetail] = useState(false);
   const [debtForm, setDebtForm] = useState({ cuotas: 6, dia_vencimiento: 5 });
+
+  const debtByYear = useMemo(
+    () => summarizeDebtByYear(debtInfo.items, year),
+    [debtInfo.items, year]
+  );
+
+  const studentName = (studentId) => {
+    const match = (students || []).find((student) => student.id === studentId);
+    return match?.whole_name || match?.first_name || 'Alumno sin identificar';
+  };
 
   if (debtInfo.total <= 0) return null;
 
@@ -60,6 +72,50 @@ export function DebtGatingBanner({
               <p className="text-sm font-medium text-red-900 dark:text-red-100">
                 Total deuda: $ {debtInfo.total.toLocaleString('es-CL')}
               </p>
+              {debtByYear.length > 0 && (
+                <div className="mt-1">
+                  <p className="text-xs text-red-700 dark:text-red-300">
+                    {debtByYear
+                      .map((entry) => `${entry.year}${entry.isPast ? ' (año anterior)' : ''}: $${entry.total.toLocaleString('es-CL')} en ${entry.count} cuota${entry.count === 1 ? '' : 's'}`)
+                      .join(' · ')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowDetail((current) => !current)}
+                    className="mt-1 text-xs underline text-red-800 dark:text-red-200 hover:no-underline"
+                  >
+                    {showDetail ? 'Ocultar detalle de la deuda' : 'Ver detalle de la deuda'}
+                  </button>
+                  {showDetail && (
+                    <div className="mt-2 max-h-60 overflow-auto rounded border border-red-200 dark:border-red-700 bg-white/80 dark:bg-black/20">
+                      <table className="w-full text-xs">
+                        <thead className="bg-red-100 dark:bg-red-900/40 text-left">
+                          <tr>
+                            <th className="px-2 py-1 font-medium">Alumno</th>
+                            <th className="px-2 py-1 font-medium">Año</th>
+                            <th className="px-2 py-1 font-medium">Cuota</th>
+                            <th className="px-2 py-1 font-medium">Vence</th>
+                            <th className="px-2 py-1 font-medium">Estado</th>
+                            <th className="px-2 py-1 font-medium text-right">Monto</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(debtInfo.items || []).map((item, index) => (
+                            <tr key={item.id || index} className="border-t border-red-100 dark:border-red-800">
+                              <td className="px-2 py-1">{studentName(item.student_id)}</td>
+                              <td className="px-2 py-1">{item.year_academico || '—'}</td>
+                              <td className="px-2 py-1">{item.numero_cuota || '—'}</td>
+                              <td className="px-2 py-1">{formatDueDate(item.due_date)}</td>
+                              <td className="px-2 py-1 capitalize">{item.status || '—'}</td>
+                              <td className="px-2 py-1 text-right">$ {Number(item.amount || 0).toLocaleString('es-CL')}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="mt-3 flex gap-2 flex-wrap">
                 <Button size="sm" variant="destructive" onClick={() => setShowDebtGenerator(true)}>
                   Generar Pagaré de Deuda
