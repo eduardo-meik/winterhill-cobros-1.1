@@ -170,25 +170,28 @@ export function MatriculaWizard() {
 
   const loading = enrollmentLoading;
 
-  // Marcar prioritario exime al alumno del año y anula sus cuotas impagas.
+  // La condicion es anual: el RPC es el unico que la escribe (matricula + convenio + cuotas).
   const handlePrioritarioChange = async (studentId, checked) => {
-    if (!checked) {
-      econ.updateStudentEconomicField(studentId, 'prioritario', false);
-      return;
-    }
     const student = (students || []).find((item) => item.id === studentId);
     const label = student?.whole_name || 'el alumno';
-    const confirmed = window.confirm(
-      `¿Marcar a ${label} como PRIORITARIO en ${year}?\n\n` +
-      `Quedará exento de matrícula y colegiatura, y se anularán sus cuotas impagas del año ${year}.\n` +
-      'Las cuotas ya pagadas se mantienen registradas.'
-    );
-    if (!confirmed) return;
+    if (checked) {
+      const confirmed = window.confirm(
+        `¿Marcar a ${label} como PRIORITARIO en ${year}?\n\n` +
+        `Quedará exento de matrícula y colegiatura, y se anularán sus cuotas impagas del año ${year}.\n` +
+        'Las cuotas ya pagadas se mantienen registradas.'
+      );
+      if (!confirmed) return;
+    }
 
-    const result = await setStudentPrioritario(studentId, year, true);
+    const result = await setStudentPrioritario(studentId, year, checked);
     if (!result) return;
 
-    econ.updateStudentEconomicField(studentId, 'prioritario', true);
+    econ.updateStudentEconomicField(studentId, 'prioritario', checked);
+    if (!checked) {
+      toast.success(`${label}: ya no queda como prioritario en ${year}. Las cuotas anuladas se mantienen.`);
+      return;
+    }
+
     const monto = Number(result.exempted_total) || 0;
     toast.success(
       monto > 0
