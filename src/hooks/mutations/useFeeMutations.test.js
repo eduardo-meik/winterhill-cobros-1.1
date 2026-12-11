@@ -1,9 +1,10 @@
 import React from 'react';
 import { renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFeeMutations } from './useFeeMutations';
+import { useFeeMutations, guardStatuses } from './useFeeMutations';
 
 const mockSelect = jest.fn();
+const mockIn = jest.fn();
 const mockEq = jest.fn();
 const mockUpdate = jest.fn();
 
@@ -11,19 +12,47 @@ jest.mock('../../services/supabase', () => ({
   supabase: { from: () => ({ update: mockUpdate }) },
 }));
 
-test('rejects a payment update when the fee status changed concurrently', async () => {
-  const builder = { eq: mockEq, select: mockSelect };
+function renderMutations() {
+  const builder = { eq: mockEq, in: mockIn, select: mockSelect };
   mockUpdate.mockReturnValue(builder);
   mockEq.mockReturnValue(builder);
-  mockSelect.mockResolvedValue({ data: [], error: null });
+  mockIn.mockReturnValue(builder);
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const { result } = renderHook(() => useFeeMutations(), { wrapper });
+  return renderHook(() => useFeeMutations(), { wrapper });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+test('rechaza la actualizacion cuando la cuota cambio de estado', async () => {
+  const { result } = renderMutations();
+  mockSelect.mockResolvedValue({ data: [], error: null });
 
   await act(async () => {
     await expect(result.current.updateFee.mutateAsync({
       id: 'fee-1', expectedStatus: 'pending', data: { status: 'paid' },
     })).rejects.toThrow('La cuota cambió de estado');
   });
-  expect(mockEq).toHaveBeenCalledWith('status', 'pending');
+  expect(mockIn).toHaveBeenCalledWith('status', ['pending']);
+});
+
+test('acepta cuotas impagas vencidas que en la base siguen pending', async () => {
+  const { result } = renderMutations();
+  mockSelect.mockResolvedValue({ data: [{ id: 'fee-1' }], error: null });
+
+  await act(async () => {
+    await result.current.updateFee.mutateAsync({
+      id: 'fee-1', expectedStatus: 'overdue', data: { status: 'paid' },
+    });
+  });
+  expect(mockIn).toHaveBeenCalledWith('status', ['overdue', 'pending']);
+});
+
+test('guardStatuses equipara el estado derivado con el guardado', () => {
+  expect(guardStatuses('overdue')).toEqual(['overdue', 'pending']);
+  expect(guardStatuses('pending')).toEqual(['pending']);
+  expect(guardStatuses('paid')).toEqual(['paid']);
+  expect(guardStatuses('cancelled')).toEqual(['cancelled']);
 });

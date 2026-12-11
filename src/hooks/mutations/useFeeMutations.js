@@ -2,6 +2,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../services/supabase';
 
 /**
+ * El estado que muestra la UI puede ser derivado: una cuota impaga con
+ * vencimiento pasado se muestra "overdue" aunque en la base siga "pending"
+ * (fee nunca cambia ese estado sola). Para el control de concurrencia ambos
+ * estados significan lo mismo: la cuota sigue impaga.
+ */
+export function guardStatuses(status) {
+  return status === 'overdue' ? ['overdue', 'pending'] : [status];
+}
+
+/**
  * Shared React Query mutation hooks for fee (payment) operations.
  * Centralises cache invalidation and loading state.
  * Components handle toast messages (they vary per use case).
@@ -19,7 +29,7 @@ export function useFeeMutations() {
         .from('fee')
         .update(data)
         .eq('id', id)
-        .eq('status', expectedStatus)
+        .in('status', guardStatuses(expectedStatus))
         .select('id');
       if (error) throw error;
       if (!updated?.length) {
