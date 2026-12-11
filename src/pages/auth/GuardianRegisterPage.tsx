@@ -82,7 +82,7 @@ export function GuardianRegisterPage() {
           if (rpcErr) console.warn('RPC ensure_profile_for_current_user error', rpcErr);
         } catch (ensureErr) { console.warn('ensure guardian profile failed', ensureErr); }
         await refreshProfileRole();
-        setTimeout(() => navigate('/matricula'), 1500);
+        setTimeout(() => navigate('/apoderado/matricula'), 1500);
       } else {
         await refreshProfileRole();
       }
@@ -201,7 +201,7 @@ export function GuardianRegisterPage() {
           ¿Ya tienes una cuenta? <Link to="/login" className="font-medium text-primary hover:text-primary-light">Inicia sesión</Link>
         </p>
         <p className="mt-1 text-center text-xs text-gray-500 dark:text-gray-400">
-          Si ya reclamaste tu RUN puedes ir directamente a <Link to="/matricula" className="text-primary hover:text-primary-light">Matrícula</Link>.
+          Si ya reclamaste tu RUN puedes ir directamente a <Link to="/apoderado/matricula" className="text-primary hover:text-primary-light">Matrícula</Link>.
         </p>
       </div>
     </div>

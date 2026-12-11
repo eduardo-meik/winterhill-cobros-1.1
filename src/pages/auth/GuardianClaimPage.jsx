@@ -87,7 +87,7 @@ export const GuardianClaimPage = () => {
       await refreshProfileRole();
       if (success) {
         // Redirect after short delay to matrícula
-        setTimeout(() => navigate('/matricula'), 1800);
+        setTimeout(() => navigate('/apoderado/matricula'), 1800);
       }
       debugLog('Role refreshed');
     } catch (err) {
@@ -153,7 +153,7 @@ export const GuardianClaimPage = () => {
             <div className="pt-2 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => navigate('/matricula')}
+                onClick={() => navigate('/apoderado/matricula')}
                 className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700"
               >Ir a Matrícula ahora</button>
               <button
