@@ -1777,7 +1777,7 @@ try {
   }
 } catch {}
 export async function fetchGuardianDebtDetailed(guardianId: string): Promise<{ total: number; items: Array<{
-  id: string; student_id: string; guardian_id: string | null; amount: number; due_date: string; status: string; year_academico: number | null; numero_cuota: number | null; }>; source: 'rpc' | 'fallback'; }> {
+  id: string; student_id: string; student_name?: string | null; guardian_id: string | null; amount: number; due_date: string; status: string; year_academico: number | null; numero_cuota: number | null; }>; source: 'rpc' | 'fallback'; }> {
   try {
     // Try RPC first
   // If RPC returns structured data, use it directly; otherwise fallback
@@ -1798,6 +1798,7 @@ export async function fetchGuardianDebtDetailed(guardianId: string): Promise<{ t
             const items = itemsRaw.map((r: any) => ({
               id: r.id || crypto.randomUUID(),
               student_id: r.student_id || r.students_id || '',
+              student_name: r.student_name || null,
               guardian_id: r.guardian_id || null,
               amount: Number(r.amount || r.monto || 0) || 0,
               due_date: r.due_date || r.fecha_vencimiento || '',
@@ -1853,6 +1854,7 @@ export async function fetchGuardianDebtDetailed(guardianId: string): Promise<{ t
     const items = all.map(f => ({
       id: f.id,
       student_id: f.student_id,
+      student_name: null,
       guardian_id: f.guardian_id || null,
       amount: Number(f.amount) || 0,
       due_date: f.due_date,

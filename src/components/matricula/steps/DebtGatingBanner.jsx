@@ -55,6 +55,53 @@ export function DebtGatingBanner({
     return match?.whole_name || match?.first_name || 'Alumno sin identificar';
   };
 
+  const renderDebtDetail = () => (
+    <div className="mt-1">
+      {debtByYear.length > 0 && (
+        <p className="text-xs text-gray-700 dark:text-gray-200">
+          {debtByYear
+            .map((entry) => `${entry.year}${entry.isPast ? ' (año anterior)' : ''}: $${entry.total.toLocaleString('es-CL')} en ${entry.count} cuota${entry.count === 1 ? '' : 's'}`)
+            .join(' · ')}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={() => setShowDetail((current) => !current)}
+        className="mt-1 text-xs underline text-gray-800 dark:text-gray-100 hover:no-underline"
+      >
+        {showDetail ? 'Ocultar detalle de la deuda' : 'Ver detalle de la deuda'}
+      </button>
+      {showDetail && (
+        <div className="mt-2 max-h-60 overflow-auto rounded border border-gray-300 dark:border-gray-600 bg-white/90 dark:bg-black/30">
+          <table className="w-full text-xs">
+            <thead className="bg-gray-100 dark:bg-gray-800 text-left">
+              <tr>
+                <th className="px-2 py-1 font-medium">Alumno</th>
+                <th className="px-2 py-1 font-medium">Año</th>
+                <th className="px-2 py-1 font-medium">Cuota</th>
+                <th className="px-2 py-1 font-medium">Vence</th>
+                <th className="px-2 py-1 font-medium">Estado</th>
+                <th className="px-2 py-1 font-medium text-right">Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(debtInfo.items || []).map((item, index) => (
+                <tr key={item.id || index} className="border-t border-gray-200 dark:border-gray-700">
+                  <td className="px-2 py-1">{item.student_name || studentName(item.student_id)}</td>
+                  <td className="px-2 py-1">{item.year_academico || '—'}</td>
+                  <td className="px-2 py-1">{item.numero_cuota || '—'}</td>
+                  <td className="px-2 py-1">{formatDueDate(item.due_date)}</td>
+                  <td className="px-2 py-1 capitalize">{item.status || '—'}</td>
+                  <td className="px-2 py-1 text-right">$ {Number(item.amount || 0).toLocaleString('es-CL')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+
   if (debtInfo.total <= 0) return null;
 
   return (
@@ -72,50 +119,7 @@ export function DebtGatingBanner({
               <p className="text-sm font-medium text-red-900 dark:text-red-100">
                 Total deuda: $ {debtInfo.total.toLocaleString('es-CL')}
               </p>
-              {debtByYear.length > 0 && (
-                <div className="mt-1">
-                  <p className="text-xs text-red-700 dark:text-red-300">
-                    {debtByYear
-                      .map((entry) => `${entry.year}${entry.isPast ? ' (año anterior)' : ''}: $${entry.total.toLocaleString('es-CL')} en ${entry.count} cuota${entry.count === 1 ? '' : 's'}`)
-                      .join(' · ')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowDetail((current) => !current)}
-                    className="mt-1 text-xs underline text-red-800 dark:text-red-200 hover:no-underline"
-                  >
-                    {showDetail ? 'Ocultar detalle de la deuda' : 'Ver detalle de la deuda'}
-                  </button>
-                  {showDetail && (
-                    <div className="mt-2 max-h-60 overflow-auto rounded border border-red-200 dark:border-red-700 bg-white/80 dark:bg-black/20">
-                      <table className="w-full text-xs">
-                        <thead className="bg-red-100 dark:bg-red-900/40 text-left">
-                          <tr>
-                            <th className="px-2 py-1 font-medium">Alumno</th>
-                            <th className="px-2 py-1 font-medium">Año</th>
-                            <th className="px-2 py-1 font-medium">Cuota</th>
-                            <th className="px-2 py-1 font-medium">Vence</th>
-                            <th className="px-2 py-1 font-medium">Estado</th>
-                            <th className="px-2 py-1 font-medium text-right">Monto</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(debtInfo.items || []).map((item, index) => (
-                            <tr key={item.id || index} className="border-t border-red-100 dark:border-red-800">
-                              <td className="px-2 py-1">{studentName(item.student_id)}</td>
-                              <td className="px-2 py-1">{item.year_academico || '—'}</td>
-                              <td className="px-2 py-1">{item.numero_cuota || '—'}</td>
-                              <td className="px-2 py-1">{formatDueDate(item.due_date)}</td>
-                              <td className="px-2 py-1 capitalize">{item.status || '—'}</td>
-                              <td className="px-2 py-1 text-right">$ {Number(item.amount || 0).toLocaleString('es-CL')}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
+              {debtByYear.length > 0 && renderDebtDetail()}
               <div className="mt-3 flex gap-2 flex-wrap">
                 <Button size="sm" variant="destructive" onClick={() => setShowDebtGenerator(true)}>
                   Generar Pagaré de Deuda
@@ -171,6 +175,10 @@ export function DebtGatingBanner({
               <p className="text-xs text-yellow-700 dark:text-yellow-300 mb-2">
                 Se generó un pagaré de deuda o repactación pero aún no está firmado. Puede continuar con la matrícula; recuerde obtener la firma.
               </p>
+              <p className="text-sm font-medium text-yellow-900 dark:text-yellow-100">
+                Total deuda: $ {debtInfo.total.toLocaleString('es-CL')}
+              </p>
+              {renderDebtDetail()}
               <div className="flex gap-2 flex-wrap mt-2">
                 <Button size="xs" variant="outline" onClick={refreshDebtAndRegularization} disabled={refreshingState}>
                   {refreshingState ? 'Verificando…' : '↻ Actualizar estado'}
