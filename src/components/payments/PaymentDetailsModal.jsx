@@ -158,7 +158,8 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
         expectedStatus: payment.status,
         data: {
           amount: parseFloat(formData.amount),
-          payment_date: formData.payment_date,
+          // Sin fecha (cuota impaga) debe ir NULL: el trigger la completa al pasar a pagado.
+          payment_date: formData.payment_date || null,
           payment_method: formData.payment_method || null,
           status: formData.status,
           num_boleta: formData.num_boleta,

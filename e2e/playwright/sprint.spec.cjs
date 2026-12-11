@@ -26,6 +26,7 @@ const env = loadEnv();
 const BASE_URL = process.env.E2E_BASE_URL || 'https://gestion.colegiowinterhill.cl';
 const ADMIN_USER_ID = env.E2E_ADMIN_USER_ID || 'bd72b98b-e2e7-43a1-a225-21c0fbbbf918';
 const SEED_MARK = 'E2E-BECA-SEED';
+const UPDATE_SEED_MARK = 'E2E-UPDATE-SEED';
 const ACADEMIC_YEAR = Number(process.env.E2E_ACADEMIC_YEAR || 2026);
 
 let admin;
@@ -142,6 +143,44 @@ async function pickStudentWithoutDebt() {
 async function removeSeedFees() {
   const { error } = await admin.from('fee').delete().eq('notes', SEED_MARK);
   if (error) throw error;
+  await admin.from('fee').delete().eq('notes', UPDATE_SEED_MARK);
+}
+
+/** Cuota impaga con fecha pasada: la pantalla la muestra Vencida aunque en la base siga pending. */
+async function seedOverdueFee(sample) {
+  const past = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
+  const { data, error } = await admin
+    .from('fee')
+    .insert({
+      student_id: sample.student_id,
+      guardian_id: sample.guardian_id,
+      owner_id: sample.owner_id,
+      amount: 9999998,
+      due_date: past,
+      status: 'pending',
+      year_academico: ACADEMIC_YEAR,
+      year: ACADEMIC_YEAR,
+      numero_cuota: 98,
+      notes: UPDATE_SEED_MARK,
+      es_beca: false,
+      student_nombre_text: sample.student_nombre_text,
+      student_run_text: sample.student_run_text,
+      curso_nombre_text: sample.curso_nombre_text,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return data.id;
+}
+
+async function studentNameById(studentId) {
+  const { data, error } = await admin
+    .from('students')
+    .select('whole_name')
+    .eq('id', studentId)
+    .limit(1);
+  if (error) throw error;
+  return data?.[0]?.whole_name || '';
 }
 
 async function seedFee(sample, { esBeca }) {
@@ -350,8 +389,7 @@ test('Registrar Pago lista las cuotas del año aunque el header esté en otro', 
   expect(options.some(text => text.includes(`· ${year} ·`))).toBe(true);
 });
 
-test('una cuota de beca no convierte al estudiante en deudor', async ({ page }) => {
-  const sample = await pickStudentWithoutDebt();
+test('una cuota de beca no convierte al estudiante en deudor', async ({ page }) => {  const sample = await pickStudentWithoutDebt();
   await removeSeedFees();
 
   await page.goto('/');
@@ -374,4 +412,41 @@ test('una cuota de beca no convierte al estudiante en deudor', async ({ page }) 
   await expect(page.getByText('$9.999.999')).toBeHidden();
 
   await admin.from('fee').delete().eq('id', becaId);
+});
+
+test('se puede actualizar una cuota impaga vencida', async ({ page }) => {
+  const sample = await pickStudentWithoutDebt();
+  await admin.from('fee').delete().eq('notes', UPDATE_SEED_MARK);
+  const feeId = await seedOverdueFee(sample);
+  const studentName = await studentNameById(sample.student_id);
+
+  // Al guardar, la app ofrece imprimir el recibo: lo descartamos.
+  page.on('dialog', dialog => dialog.dismiss());
+
+  try {
+    await page.goto('/payments');
+    await expect(page.getByRole('heading', { name: 'Aranceles' })).toBeVisible();
+
+    await page.getByLabel('Buscar pagos por nombre').fill(studentName);
+
+    // La cuota sembrada está impaga y con fecha pasada: la pantalla la muestra Vencida
+    // mientras en la base sigue pending. Antes del fix, guardar fallaba con
+    // "La cuota cambió de estado".
+    const seededRow = page.locator('tr').filter({ hasText: /9[.,]999[.,]998/ }).first();
+    await expect(seededRow).toBeVisible({ timeout: 20000 });
+    await seededRow.getByRole('button', { name: 'Ver Detalles' }).click();
+
+    await page.getByRole('button', { name: 'Editar Pago' }).click();
+    await page.locator('select[name="status"]').selectOption('paid');
+    await page.getByRole('button', { name: 'Guardar Cambios' }).click();
+
+    await expect(page.getByText('Pago actualizado exitosamente')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText(/cambi[oó] de estado/i)).toBeHidden();
+
+    const { data, error } = await admin.from('fee').select('status').eq('id', feeId).single();
+    if (error) throw error;
+    expect(data.status).toBe('paid');
+  } finally {
+    await admin.from('fee').delete().eq('id', feeId);
+  }
 });
