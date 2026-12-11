@@ -108,6 +108,16 @@ El flujo se ejecuta en `Matricula > Wizard` y consta de tres etapas:
 2. Descargar y revisar que las tablas no se superpongan.
 3. Forzar contenido extenso para validar saltos de pagina.
 
+### 5.5 Curso de matricula y repitencia
+El curso de cada alumno no se elige libremente: la plataforma solo ofrece los cursos del grado que le corresponde en el año que se matricula.
+
+- **Promocion**: si el alumno aprobo, el curso esperado es el siguiente grado (8° Basico pasa a 1° Medio; 4° Medio no tiene curso siguiente: egresa).
+- **Repitencia**: si el alumno repite, se mantiene en el mismo grado. Se marca en la ficha del estudiante con el campo **¿Repite el curso actual?** (Sí/No), que tambien llega desde la encuesta de ingreso del apoderado. En la lista de estudiantes aparece la etiqueta *Repitente*.
+- **Cambio de seccion**: dentro del mismo grado se puede elegir cualquier seccion (por ejemplo 4° Basico A → 4° Basico B).
+- La validacion se aplica tambien en la base de datos: al finalizar la matricula, si el curso elegido no coincide con el grado esperado, el proceso se rechaza con el mensaje *"El curso de matricula no corresponde"*.
+- **Promocion Masiva** excluye alumnos retirados, egresados y repitentes: esos casos se matriculan uno a uno desde el wizard.
+- **Portal del apoderado**: la matrícula la crea el colegio. El apoderado no puede iniciarla por su cuenta: si no existe una matrícula creada por el colegio, el portal solo informa que el proceso está en preparación. Cuando el colegio aprueba el plan de pagos, el apoderado puede revisar y completar los pasos pendientes.
+
 ## 6. Workflow de Pagos y Aranceles
 ### 6.1 Panel de pagos
 - Ubicacion: `Pagos > Resumen`.

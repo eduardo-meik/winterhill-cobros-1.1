@@ -205,41 +205,57 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     });
   }, [students, economic, descuentoInfo]);
 
-  // Auto-suggest course per student using backend promotion logic
+  // Curso esperado por alumno (siguiente grado, o el mismo si repite).
+  // Se guarda en el mapa para filtrar el selector y para enviarlo al finalizar.
   useEffect(() => {
     if (!Array.isArray(students) || students.length === 0) return;
     if (!Array.isArray(availableYearCourses) || availableYearCourses.length === 0) return;
 
-    const fetchPromotionSuggestions = async () => {
-      const pending = students.filter(st => st?.id && !studentEconomicMap[st.id]?.curso_sugerido);
+    const fetchExpectedCourses = async () => {
+      // Se recalcula también cuando cambia el año de matrícula.
+      const pending = students.filter(st => {
+        const econ = studentEconomicMap[st.id];
+        return st?.id && (!econ?.expected_grade || econ.expected_year !== year);
+      });
       if (pending.length === 0) return;
 
       // One round of concurrent requests instead of one call per student in series.
       const results = await Promise.all(pending.map(async (st) => {
         try {
-          const { data, error } = await supabase.rpc('get_student_promotion_suggestion', {
+          const { data, error } = await supabase.rpc('get_student_expected_course', {
             p_student_id: st.id,
+            p_target_year: year,
           });
           if (error) {
-            console.warn('Promotion suggestion error for student:', error?.message || error);
+            console.warn('Expected course error for student:', error?.message || error);
             return null;
           }
-          if (!data || data.length === 0) return null;
-          const suggestion = data[0];
-          let suggestedId = suggestion.suggested_course_id || null;
-          const suggestedYear = suggestion.suggested_year || year;
-          if (!suggestedId && suggestion.current_course_id) {
-            const sameCourse = availableYearCourses.find(c => c.id === suggestion.current_course_id);
-            if (sameCourse) suggestedId = sameCourse.id;
+          const current = studentEconomicMap[st.id] || {};
+          const expected = data?.expected || null;
+          const patch = {
+            expected_year: year,
+            expected_grade: expected
+              ? { nivel: Number(expected.nivel), cod_curso: Number(expected.cod_curso) }
+              : null,
+            expected_reason: data?.reason || null,
+            repite: Boolean(data?.repite),
+          };
+          const keepSelection = current.curso_sugerido
+            && availableYearCourses.some(course => course.id === current.curso_sugerido);
+          if (keepSelection) {
+            patch.curso_sugerido = current.curso_sugerido;
+          } else if (expected) {
+            const candidates = availableYearCourses.filter(course =>
+              Number(course.nivel) === patch.expected_grade.nivel &&
+              Number(course.cod_curso) === patch.expected_grade.cod_curso
+            );
+            const sameLetter = candidates.find(course => (course.letra_curso || '') === (expected.letra_curso || ''));
+            const pick = sameLetter || (candidates.length === 1 ? candidates[0] : null);
+            patch.curso_sugerido = pick ? pick.id : '';
           }
-          if (!suggestedId && !suggestedYear) return null;
-          return [st.id, {
-            ...(studentEconomicMap[st.id] || {}),
-            curso_sugerido: suggestedId || '',
-            year_academico: suggestedYear,
-          }];
+          return [st.id, { ...current, ...patch }];
         } catch (e) {
-          console.error('Error fetching promotion:', e?.message || e);
+          console.error('Error fetching expected course:', e?.message || e);
           return null;
         }
       }));
@@ -250,7 +266,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
       }
     };
 
-    fetchPromotionSuggestions();
+    fetchExpectedCourses();
   }, [students, availableYearCourses, year]);
 
   // Update prioritario flag when any student is marked prioritario

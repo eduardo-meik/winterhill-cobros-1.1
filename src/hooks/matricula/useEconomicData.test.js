@@ -22,24 +22,28 @@ jest.mock('../../services/matricula', () => ({
 
 const enrollment = { id: 'enr-1', year: 2027, meta: {} };
 const students = [{ id: 's1' }, { id: 's2' }, { id: 's3' }];
-const availableYearCourses = [{ id: 'c1', nom_curso: '1° A' }];
+const availableYearCourses = [{ id: 'c1', nom_curso: '1° A', nivel: 110, cod_curso: 1, letra_curso: 'A' }];
 const setEnrollment = () => {};
 
-describe('useEconomicData promotion suggestions', () => {
+describe('useEconomicData expected courses', () => {
   beforeEach(() => {
     rpcCalls.length = 0;
   });
 
-  it('requests every student suggestion at once instead of one after another', async () => {
+  it('requests every student expected course at once instead of one after another', async () => {
     renderHook(() => useEconomicData({ enrollment, students, year: 2027, availableYearCourses, setEnrollment }));
 
     await waitFor(() => expect(rpcCalls).toHaveLength(3));
     // All three requests exist before any resolves: they run in parallel.
     expect(rpcCalls.map(call => call.args.p_student_id).sort()).toEqual(['s1', 's2', 's3']);
-    expect(rpcCalls.every(call => call.name === 'get_student_promotion_suggestion')).toBe(true);
+    expect(rpcCalls.every(call => call.name === 'get_student_expected_course')).toBe(true);
+    expect(rpcCalls.every(call => call.args.p_target_year === 2027)).toBe(true);
 
     for (const call of rpcCalls) {
-      call.resolve({ data: [{ suggested_course_id: 'c1', suggested_year: 2027 }], error: null });
+      call.resolve({
+        data: { expected: { nivel: 110, cod_curso: 1, letra_curso: 'A', year: 2027 }, repite: false, reason: 'promocion' },
+        error: null,
+      });
     }
   });
 });

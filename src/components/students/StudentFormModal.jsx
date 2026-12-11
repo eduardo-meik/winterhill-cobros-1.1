@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { GuardianMultiSelect } from './GuardianMultiSelect';
 import { isRutFormatValid, formatRut } from '../../utils/rut';
-import { getStudentStatusOptions } from '../../utils/studentStatus';
+import { getStudentStatusOptions, normalizeRepiteValue } from '../../utils/studentStatus';
 import { useCursosQuery } from '../../hooks/queries/useCursosQuery';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -84,7 +84,8 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess })
           fecha_incorporacion: student.fecha_incorporacion ? format(new Date(student.fecha_incorporacion), 'yyyy-MM-dd') : '', // Use '' if null
           curso: (student.curso && typeof student.curso === 'object' && student.curso.id != null) ? student.curso.id : student.curso,
           nivel: student.nivel ? String(student.nivel) : '',
-          estado_std: student.estado_std || 'MATRICULADO'
+          estado_std: student.estado_std || 'MATRICULADO',
+          repite_curso_actual: normalizeRepiteValue(student.repite_curso_actual)
         };
         // Auto-detect nivel from course if not set
         if (!studentDataForForm.nivel && studentDataForForm.curso && cursos.length > 0) {
@@ -550,6 +551,23 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess })
                   {errors.estado_std && (
                     <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.estado_std.message}</p>
                   )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    ¿Repite el curso actual?
+                  </label>
+                  <select
+                    {...register('repite_curso_actual')}
+                    className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-hover text-gray-900 dark:text-white focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  >
+                    <option value="">Sin definir</option>
+                    <option value="NO">No</option>
+                    <option value="SI">Sí</option>
+                  </select>
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    Marca Sí para que la matrícula del próximo año quede en el mismo grado.
+                  </p>
                 </div>
 
                 <div>

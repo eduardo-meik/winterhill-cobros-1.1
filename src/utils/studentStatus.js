@@ -64,3 +64,18 @@ export const deriveStudentStatusFromRecord = (student) => {
   if (student.fecha_retiro) return 'RETIRADO';
   return resolveStudentStatus(student.estado_std, CANONICAL_TO_DB_VALUE.PENDIENTE) || 'PENDIENTE';
 };
+
+const REPITE_TRUE_VALUES = new Set(['SI', 'SÍ', 'SÍ.', 'TRUE', '1']);
+
+/**
+ * `students.repite_curso_actual` guarda valores heterogéneos ('SI', 'NO',
+ * 'false', boolean, NULL). Devuelve 'SI', 'NO' o '' (sin dato).
+ */
+export const normalizeRepiteValue = (value) => {
+  if (typeof value === 'boolean') return value ? 'SI' : 'NO';
+  const key = toKey(value);
+  if (!key) return '';
+  return REPITE_TRUE_VALUES.has(key) ? 'SI' : 'NO';
+};
+
+export const isRepitente = (value) => normalizeRepiteValue(value) === 'SI';

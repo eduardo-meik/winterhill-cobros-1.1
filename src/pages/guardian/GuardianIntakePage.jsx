@@ -539,7 +539,7 @@ export const GuardianIntakePage = () => {
           showFeedback: false,
         });
         await refreshGuardianData({ force: true });
-        navigate('/matricula', { replace: true });
+        navigate('/apoderado/matricula', { replace: true });
       }
       setStatus('submitted');
     } catch (e) {

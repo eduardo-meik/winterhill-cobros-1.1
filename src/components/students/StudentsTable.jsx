@@ -6,7 +6,8 @@ import { useStudentMutations } from '../../hooks/mutations/useStudentMutations';
 import {
   deriveStudentStatusFromRecord,
   getStudentStatusBadgeClass,
-  getStudentStatusLabel
+  getStudentStatusLabel,
+  isRepitente
 } from '../../utils/studentStatus';
 
 export function StudentsTable({ students, onViewDetails, onSuccess, isReadOnly = false }) {
@@ -101,6 +102,11 @@ export function StudentsTable({ students, onViewDetails, onSuccess, isReadOnly =
                     <p className="text-sm text-gray-500 dark:text-gray-400">
                       {student.run}
                     </p>
+                    {isRepitente(student.repite_curso_actual) && (
+                      <span className="inline-flex items-center mt-1 px-2 py-0.5 rounded text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                        Repitente
+                      </span>
+                    )}
                   </div>
                 </div>
               </td>

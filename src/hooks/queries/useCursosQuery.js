@@ -14,7 +14,7 @@ export function useCursosQuery(options = {}) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('cursos')
-        .select('id, nom_curso, nivel, letra_curso, year_academico')
+        .select('id, nom_curso, nivel, letra_curso, cod_curso, year_academico')
         .order('nom_curso', { ascending: true });
 
       if (error) {

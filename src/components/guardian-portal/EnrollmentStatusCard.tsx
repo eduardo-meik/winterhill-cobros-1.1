@@ -32,7 +32,7 @@ export const EnrollmentStatusCard: React.FC<EnrollmentStatusCardProps> = ({
           value: '✓ Completada',
           description: 'Matrícula finalizada exitosamente',
           actionLabel: 'Ver detalles',
-          actionTo: '/matricula',
+          actionTo: '/apoderado/matricula',
           progress: 100,
         };
       case 'in_progress':
@@ -44,7 +44,7 @@ export const EnrollmentStatusCard: React.FC<EnrollmentStatusCardProps> = ({
             ? `Paso ${completedSteps} de ${totalSteps}`
             : 'Matrícula en proceso',
           actionLabel: 'Continuar matrícula',
-          actionTo: '/matricula',
+          actionTo: '/apoderado/matricula',
           progress: completionPercentage || 
             (totalSteps > 0 ? (completedSteps / totalSteps) * 100 : 50),
         };
@@ -55,7 +55,7 @@ export const EnrollmentStatusCard: React.FC<EnrollmentStatusCardProps> = ({
           value: 'Pendiente',
           description: 'Por favor complete el proceso de matrícula',
           actionLabel: 'Iniciar matrícula',
-          actionTo: '/matricula',
+          actionTo: '/apoderado/matricula',
           progress: 0,
         };
       case 'not_started':
@@ -66,7 +66,7 @@ export const EnrollmentStatusCard: React.FC<EnrollmentStatusCardProps> = ({
           value: 'No iniciada',
           description: 'Aún no ha comenzado el proceso',
           actionLabel: 'Comenzar matrícula',
-          actionTo: '/matricula',
+          actionTo: '/apoderado/matricula',
           progress: 0,
         };
     }
