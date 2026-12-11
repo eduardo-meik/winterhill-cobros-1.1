@@ -7,7 +7,6 @@ import {
   saveChequesForEnrollment,
   ensureEnrollmentDocuments,
   assignEnrollmentFolio,
-  syncEnrollmentStudentCourses,
 } from '../../services/matricula';
 import {
   finalizeEnrollmentPreview,
@@ -472,6 +471,16 @@ export function useDocumentGeneration({
 
   // ---------- FINALIZE ----------
 
+  // Curso elegido por alumno para el año de la matrícula; el RPC valida el grado.
+  const buildStudentCourses = useCallback(() => {
+    const map = {};
+    (students || []).forEach(st => {
+      const cursoId = studentEconomicMap?.[st.id]?.curso_sugerido;
+      if (cursoId) map[st.id] = cursoId;
+    });
+    return map;
+  }, [students, studentEconomicMap]);
+
   const handleFinalizePreview = useCallback(async () => {
     if (!enrollment?.id) return;
     try {
@@ -524,7 +533,9 @@ export function useDocumentGeneration({
         }
       }
 
-      const preview = await finalizeEnrollmentPreview(enrollment.id, {});
+      const preview = await finalizeEnrollmentPreview(enrollment.id, {
+        student_courses: buildStudentCourses(),
+      });
       setFinalizePreview(preview);
       setFinalizeOpen(true);
       toast.dismiss('finalize-enrollment');
@@ -536,23 +547,23 @@ export function useDocumentGeneration({
       else if (errorMsg.includes('ENROLLMENT_COMPLETED')) toast.error('Esta matrícula ya está finalizada.');
       else if (errorMsg.includes('NO_STUDENTS')) toast.error('Debe agregar al menos un estudiante para finalizar la matrícula.');
       else if (errorMsg.includes('MISSING_RELATION')) toast.error('Falta la relación entre estudiante y apoderado. Contacte a secretaría administrativa.');
+      else if (errorMsg.includes('CURSO_INVALIDO')) toast.error('El curso elegido no corresponde al grado del alumno. Revise "Curso para matrícula" en los datos económicos.');
+      else if (errorMsg.includes('CURSO_FALTANTE')) toast.error('Falta seleccionar el curso de matrícula para uno o más alumnos.');
+      else if (errorMsg.includes('ALUMNO_EGRESADO')) toast.error('Uno de los alumnos egresó de 4° Medio y no puede matricularse.');
       else toast.error('Error al preparar la confirmación de matrícula. Verifique que haya completado todos los pasos.', { id: 'finalize-enrollment' });
     } finally {
       setFinalizing(false);
     }
-  }, [enrollment, guardian, students, debtInfo, economic, aggregatedEconomicTotals, prioritario, year, paymentMethod, studentEconomicMap, assistedMode]);
+  }, [enrollment, guardian, students, debtInfo, economic, aggregatedEconomicTotals, prioritario, year, paymentMethod, studentEconomicMap, assistedMode, buildStudentCourses]);
 
   const handleFinalizeConfirm = useCallback(async () => {
     if (!enrollment?.id) return;
     try {
       setFinalizing(true);
       toast.loading('Finalizando matrícula...', { id: 'finalize-enrollment' });
-      await syncEnrollmentStudentCourses({
-        students,
-        studentEconomicMap,
-        availableYearCourses,
+      const result = await finalizeEnrollmentConfirm(enrollment.id, {
+        student_courses: buildStudentCourses(),
       });
-      const result = await finalizeEnrollmentConfirm(enrollment.id, {});
       setFinalizeAlert({ type: 'success', message: `Matrícula finalizada correctamente. Folio: ${result.folio || 'N/A'}` });
       setEnrollmentFolio(result.folio || null);
       setEnrollment(prev => ({ ...prev, status: 'completed' }));
@@ -562,16 +573,19 @@ export function useDocumentGeneration({
       console.error('Error finalizing enrollment:', error?.message || error);
       const rawMessage = error?.message || '';
       const isDuplicateFeeError = rawMessage.includes('unique_fee_student_guardian_quota') || rawMessage.includes('duplicate key value') || rawMessage.includes('ya existen cuotas');
+      const isCourseError = rawMessage.includes('CURSO_INVALIDO') || rawMessage.includes('CURSO_FALTANTE') || rawMessage.includes('ALUMNO_EGRESADO');
       setFinalizeAlert({
         type: 'error',
-        message: isDuplicateFeeError
+        message: isCourseError
+          ? 'El curso de matrícula no corresponde: el alumno debe quedar en el grado que le toca (siguiente grado, o el mismo si repite). Revise "Curso para matrícula" y vuelva a intentar.'
+          : isDuplicateFeeError
           ? 'No se pudo finalizar la matrícula porque ya existen cuotas generadas para este estudiante y apoderado. Verifica que no hayas finalizado esta matrícula antes o que no existan cuotas duplicadas para este alumno. Si el problema persiste, contacta al administrador indicando el RUT del alumno y del apoderado.'
           : rawMessage || 'Error al finalizar matrícula',
       });
     } finally {
       setFinalizing(false);
     }
-  }, [enrollment, setEnrollment, reloadEnrollmentStudents, students, studentEconomicMap, availableYearCourses]);
+  }, [enrollment, setEnrollment, reloadEnrollmentStudents, buildStudentCourses]);
 
   // ---------- ENROLLMENT RECEIPT ----------
 

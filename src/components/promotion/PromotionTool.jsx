@@ -4,6 +4,7 @@ import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Pagination } from '../ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
+import { isRepitente } from '../../utils/studentStatus';
 import toast from 'react-hot-toast';
 
 /**
@@ -51,6 +52,7 @@ export function PromotionTool() {
           whole_name,
           run,
           estado_std,
+          repite_curso_actual,
           curso:cursos (
             id,
             nom_curso,
@@ -71,9 +73,13 @@ export function PromotionTool() {
 
       if (studentsError) throw studentsError;
 
-      // Filter for students whose curso matches the current academic year
+      // Filter for students whose curso matches the current academic year.
+      // Retirados/egresados y repitentes no se promueven: los primeros salen del
+      // proceso y los repitentes deben matricularse en el mismo grado.
       const yearStudents = (studentsData || []).filter(
         s => s.curso?.year_academico === academicYear
+          && ['ACTIVO', 'MATRICULADO'].includes((s.estado_std || '').toUpperCase())
+          && !isRepitente(s.repite_curso_actual)
       );
 
       // 2. Get promotion suggestion for each student via RPC

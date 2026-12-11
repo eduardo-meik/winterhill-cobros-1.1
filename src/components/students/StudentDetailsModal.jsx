@@ -9,7 +9,7 @@ import { supabase } from '../../services/supabase';
 import toast from 'react-hot-toast';
 import { useStudentMutations } from '../../hooks/mutations/useStudentMutations';
 import { isRutFormatValid, formatRut } from '../../utils/rut';
-import { deriveStudentStatusFromRecord, getStudentStatusLabel } from '../../utils/studentStatus';
+import { deriveStudentStatusFromRecord, getStudentStatusLabel, normalizeRepiteValue } from '../../utils/studentStatus';
 
 const formatDate = (dateString) => {
   if (!dateString) return 'No especificada';
@@ -402,6 +402,20 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
                   { value: new Date().toISOString().split('T')[0], label: 'Retirado' }
                 ])} {/* This needs careful handling for 'active' vs 'retired' state based on fecha_retiro */}
                 {renderDetailItem('Fecha de Matrícula', 'fecha_matricula', student.fecha_matricula, 'date')}
+                <div className="space-y-1 col-span-2 sm:col-span-1">
+                  <dt className="text-sm text-gray-500 dark:text-gray-400">¿Repite el curso?</dt>
+                  <dd className="text-sm font-medium text-gray-900 dark:text-white">
+                    {normalizeRepiteValue(student.repite_curso_actual) === 'SI' ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                        Repitente
+                      </span>
+                    ) : normalizeRepiteValue(student.repite_curso_actual) === 'NO' ? (
+                      'No'
+                    ) : (
+                      'Sin definir'
+                    )}
+                  </dd>
+                </div>
                 {renderDetailItem('Fecha de Incorporación', 'fecha_incorporacion', student.fecha_incorporacion, 'date')}
                 {student.fecha_retiro && renderDetailItem('Fecha de Retiro', 'fecha_retiro', student.fecha_retiro, 'date')}
                 {renderDetailItem('Género', 'genero', student.genero, 'select', [
