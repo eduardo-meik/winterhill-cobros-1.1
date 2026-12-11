@@ -495,10 +495,15 @@ export function useDocumentGeneration({
       // Every enrolled student needs a plan, including zero-amount (prioritario) students.
       const perStudentPlans = {};
       (students || []).forEach((st) => {
-        const econ = prioritario ? {} : (studentEconomicMap?.[st.id] || {});
-        const stColegiatura = Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
+        const stEcon = studentEconomicMap?.[st.id] || {};
+        // El flag global solo aplica cuando el alumno no tiene ficha economica propia.
+        const stEsPrioritario = stEcon.prioritario === true
+          || (prioritario && studentEconomicMap?.[st.id] === undefined);
+        const econ = stEsPrioritario ? {} : stEcon;
+        // Un alumno prioritario no arrastra los montos globales: queda en 0 cuotas.
+        const stColegiatura = stEsPrioritario ? 0 : (Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0);
         const stDescuento = Number(econ.monto_total_descuento) || 0;
-        const stCuotas = Math.max(0, Number(econ.cantidad_cuotas) || cuotasCount || 0);
+        const stCuotas = stEsPrioritario ? 0 : Math.max(0, Number(econ.cantidad_cuotas) || cuotasCount || 0);
         const stNeto = Math.max(0, stColegiatura - stDescuento);
         perStudentPlans[st.id] = (stNeto > 0 && stCuotas > 0
           ? buildEnrollmentPaymentPlan({
