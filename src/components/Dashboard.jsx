@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import { Button } from './ui/Button';
 import { isStaffRole } from '../constants/roles';
 import { StatCard } from './dashboard/StatCard';
@@ -10,57 +9,27 @@ import { PaymentProjectionChart } from './dashboard/graphs/PaymentProjectionChar
 import { DebtorsTable } from './dashboard/DebtorsTable';
 import { YearComparisonChart } from './dashboard/graphs/YearComparisonChart';
 import { StatCardSkeleton } from './ui/Skeleton';
-import { useFeesQuery } from '../hooks/queries/useFeesQuery';
+import { useDashboardSummaryQuery } from '../hooks/queries/useDashboardSummaryQuery';
 import { useAcademicYear } from '../contexts/AcademicYearContext';
-import { deriveFeeStatus } from '../services/feeService';
-import { subMonths } from 'date-fns';
+
+const EMPTY_METRICS = {
+  activeDebtors: 0,
+  totalDebt: 0,
+  projectedIncome: 0,
+  delinquencyRate: 0,
+  previousDelinquencyRate: 0,
+};
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { academicYear } = useAcademicYear();
 
   // MJ-04: refetchOnWindowFocus replaces the manual visibilitychange listener
-  const { data: fees = [], isLoading: loading, error: feesError } = useFeesQuery(academicYear, {
+  const { data: summary, isLoading: loading } = useDashboardSummaryQuery(academicYear, {
     refetchOnWindowFocus: 'always',
   });
 
-  const metrics = useMemo(() => {
-    if (!fees.length) return { activeDebtors: 0, totalDebt: 0, projectedIncome: 0, delinquencyRate: 0, previousDelinquencyRate: 0 };
-
-    const now = new Date();
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    const lastMonth = subMonths(now, 1);
-
-    // Filter fees to the selected academic year. Becas (es_beca) are not debt for
-    // the family, same rule the reports use.
-    const yearFees = fees.filter(f => f.year_academico === academicYear && f.status !== 'cancelled' && f.es_beca !== true);
-    if (!yearFees.length) return { activeDebtors: 0, totalDebt: 0, projectedIncome: 0, delinquencyRate: 0, previousDelinquencyRate: 0 };
-
-    const activeDebtors = new Set(
-      yearFees.filter(f => f.status !== 'paid').map(f => f.student_id)
-    ).size;
-
-    const totalDebt = yearFees
-      .filter(f => f.status !== 'paid')
-      .reduce((sum, fee) => sum + parseFloat(fee.amount), 0);
-
-    const projectedIncome = yearFees
-      .filter(f => f.status === 'pending')
-      .reduce((sum, fee) => sum + parseFloat(fee.amount), 0);
-
-    // El status guardado no avanza a 'overdue', así que la morosidad se deriva de due_date.
-    const currentOverdue = yearFees.filter(f => deriveFeeStatus(f, today) === 'overdue').length;
-    const previousOverdue = yearFees.filter(f =>
-      deriveFeeStatus(f, today) === 'overdue' &&
-      new Date(f.due_date) <= lastMonth
-    ).length;
-
-    const delinquencyRate = (currentOverdue / yearFees.length) * 100;
-    const previousDelinquencyRate = (previousOverdue / yearFees.length) * 100;
-
-    return { activeDebtors, totalDebt, projectedIncome, delinquencyRate, previousDelinquencyRate };
-  }, [fees, academicYear]);
+  const metrics = summary?.metrics ?? EMPTY_METRICS;
 
   return (
     <main className="flex-1 min-w-0 overflow-auto">

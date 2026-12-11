@@ -1,8 +1,7 @@
-import React, { useMemo } from 'react';
 import { Card, CardHeader, CardContent } from '../../ui/Card';
 import { ChartSkeleton } from '../../ui/Skeleton';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { useFeesQuery } from '../../../hooks/queries/useFeesQuery';
+import { useDashboardSummaryQuery } from '../../../hooks/queries/useDashboardSummaryQuery';
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -23,34 +22,21 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null;
 };
 
+const ZERO = { paid: 0, pending: 0, overdue: 0 };
+
 export function YearComparisonChart({ academicYear }) {
   const previousYear = academicYear - 1;
+  const { data: summary, isLoading: loading } = useDashboardSummaryQuery(academicYear);
 
-  const { data: allFees = [], isLoading } = useFeesQuery(); // now fetches ALL
+  const byYear = Object.fromEntries((summary?.yearComparison ?? []).map(row => [row.year, row]));
+  const current = byYear[academicYear] ?? ZERO;
+  const previous = byYear[previousYear] ?? ZERO;
 
-  const loading = isLoading;
-
-  const data = useMemo(() => {
-    // Filtrar client-side por año para que las métricas tengan sentido
-    const currentFees = allFees.filter(f => f.year_academico === academicYear);
-    const prevFees = allFees.filter(f => f.year_academico === previousYear);
-
-    const summarize = (fees) => {
-      const paid = fees.filter(f => f.status === 'paid').reduce((s, f) => s + parseFloat(f.amount), 0);
-      const pending = fees.filter(f => f.status === 'pending').reduce((s, f) => s + parseFloat(f.amount), 0);
-      const overdue = fees.filter(f => f.status === 'overdue').reduce((s, f) => s + parseFloat(f.amount), 0);
-      return { paid, pending, overdue };
-    };
-
-    const current = summarize(currentFees);
-    const prev = summarize(prevFees);
-
-    return [
-      { category: 'Pagado', [academicYear]: current.paid, [previousYear]: prev.paid },
-      { category: 'Pendiente', [academicYear]: current.pending, [previousYear]: prev.pending },
-      { category: 'Vencido', [academicYear]: current.overdue, [previousYear]: prev.overdue },
-    ];
-  }, [allFees, academicYear, previousYear]);
+  const data = [
+    { category: 'Pagado', [academicYear]: Number(current.paid), [previousYear]: Number(previous.paid) },
+    { category: 'Pendiente', [academicYear]: Number(current.pending), [previousYear]: Number(previous.pending) },
+    { category: 'Vencido', [academicYear]: Number(current.overdue), [previousYear]: Number(previous.overdue) },
+  ];
 
   if (loading) {
     return <ChartSkeleton title={`Comparativa ${previousYear} vs ${academicYear}`} />;

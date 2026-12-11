@@ -1,15 +1,9 @@
-import React, { useMemo } from 'react';
 import { Card, CardHeader, CardContent } from '../../ui/Card';
 import { ChartSkeleton } from '../../ui/Skeleton';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
-import { useFeesQuery } from '../../../hooks/queries/useFeesQuery';
+import { useDashboardSummaryQuery } from '../../../hooks/queries/useDashboardSummaryQuery';
 
 const COLORS = ['#ef4444', '#eab308', '#3b82f6'];
-const RANGES = [
-  { min: 0, max: 100000, label: '< $100.000' },
-  { min: 100000, max: 500000, label: '$100.000 - $500.000' },
-  { min: 500000, max: Infinity, label: '> $500.000' }
-];
 
 const CustomTooltip = ({ active, payload }) => {
   if (active && payload && payload.length) {
@@ -28,31 +22,15 @@ const CustomTooltip = ({ active, payload }) => {
 };
 
 export function DebtDistributionChart({ academicYear }) {
-  const { data: fees = [], isLoading: loading } = useFeesQuery();
+  const { data: summary, isLoading: loading } = useDashboardSummaryQuery(academicYear);
 
-  const data = useMemo(() => {
-    const pendingFees = fees.filter(f => (f.status === 'pending' || f.status === 'overdue') && f.student);
-
-    const debtByStudent = pendingFees.reduce((acc, fee) => {
-      const studentId = fee.student.id;
-      acc[studentId] = (acc[studentId] || 0) + parseFloat(fee.amount);
-      return acc;
-    }, {});
-
-    const distribution = RANGES.map(range => ({
-      name: range.label,
-      value: Object.values(debtByStudent).filter(
-        debt => debt >= range.min && debt < range.max
-      ).length
-    }));
-
-    const total = distribution.reduce((sum, item) => sum + item.value, 0);
-    distribution.forEach(item => {
-      item.percentage = total > 0 ? ((item.value / total) * 100).toFixed(1) : '0.0';
-    });
-
-    return distribution;
-  }, [fees]);
+  const buckets = summary?.debtDistribution ?? [];
+  const total = buckets.reduce((sum, bucket) => sum + Number(bucket.students), 0);
+  const data = buckets.map(bucket => ({
+    name: bucket.range,
+    value: Number(bucket.students),
+    percentage: total > 0 ? ((Number(bucket.students) / total) * 100).toFixed(1) : '0.0',
+  }));
 
   if (loading) {
     return <ChartSkeleton title="Distribución de Deuda" />;
