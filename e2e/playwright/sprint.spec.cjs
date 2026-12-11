@@ -189,6 +189,26 @@ async function readStats(page) {
   };
 }
 
+/** Estudiante con cuotas impagas del año indicado, para probar el modal de pago. */
+async function pickStudentWithPendingFee(year) {
+  const { data: fees, error } = await admin
+    .from('fee')
+    .select('student_id, numero_cuota, year_academico')
+    .eq('year_academico', year)
+    .eq('status', 'pending')
+    .limit(1);
+  if (error) throw error;
+  if (!fees?.length) throw new Error(`Sin cuotas pendientes en ${year} para probar`);
+
+  const { data: students, error: studentsError } = await admin
+    .from('students')
+    .select('id, whole_name, run')
+    .eq('id', fees[0].student_id)
+    .limit(1);
+  if (studentsError) throw studentsError;
+  return students[0];
+}
+
 /** Botón de resultado del buscador de apoderados: "NOMBRE APELLIDOS / RUN: ...". */
 function resultButton(page, text) {
   return page.getByRole('button', { name: new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') });
@@ -308,6 +328,26 @@ test('Aranceles marca como Vencido las cuotas cuya fecha ya pasó', async ({ pag
 
   // Antes del arreglo ninguna cuota mostraba Vencido: el estado guardado nunca cambia.
   await expect(page.locator('table').getByText('Vencido').first()).toBeVisible({ timeout: 30000 });
+});
+
+test('Registrar Pago lista las cuotas del año aunque el header esté en otro', async ({ page }) => {
+  const year = new Date().getFullYear();
+  const studentWithFee = await pickStudentWithPendingFee(year);
+
+  await page.goto('/payments');
+  await expect(page.getByRole('heading', { name: 'Aranceles' })).toBeVisible();
+
+  // El cajero deja el header en el proceso siguiente: el modal debe seguir cobrando.
+  await page.locator('#year-selector').selectOption(String(year + 1));
+  await page.getByRole('button', { name: /Registrar Pago/ }).click();
+
+  await page.getByPlaceholder('Buscar por nombre, RUN o curso...').fill(studentWithFee.run);
+  await page.getByText(studentWithFee.whole_name, { exact: false }).first().click();
+
+  const cuotaSelect = page.locator('select[name="numero_cuota"]');
+  await expect(cuotaSelect).toBeVisible({ timeout: 30000 });
+  const options = await cuotaSelect.locator('option').allTextContents();
+  expect(options.some(text => text.includes(`· ${year} ·`))).toBe(true);
 });
 
 test('una cuota de beca no convierte al estudiante en deudor', async ({ page }) => {
