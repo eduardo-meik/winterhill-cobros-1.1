@@ -1,4 +1,4 @@
-import { calculateFeeStats, fetchStudentFees, getUpcomingPayments, parseCalendarDate } from '../feeService';
+import { calculateFeeStats, deriveFeeStatus, fetchStudentFees, getUpcomingPayments, parseCalendarDate } from '../feeService';
 
 const mockOrder = jest.fn();
 const mockBuilder = {
@@ -41,6 +41,27 @@ describe('calendar due dates', () => {
     const byId = Object.fromEntries(fees.map(fee => [fee.id, fee.status]));
     expect(byId.today).toBe('pending');
     expect(byId.yesterday).toBe('overdue');
+  });
+});
+
+describe('deriveFeeStatus', () => {
+  const today = new Date(2026, 11, 11); // 11-dic-2026, medianoche local
+
+  it('marca vencida una cuota impaga cuya fecha ya pasó', () => {
+    expect(deriveFeeStatus({ status: 'pending', due_date: '2026-12-10' }, today)).toBe('overdue');
+    expect(deriveFeeStatus({ status: 'pending', due_date: '2026-03-05' }, today)).toBe('overdue');
+  });
+
+  it('deja pendiente la cuota que vence hoy o después', () => {
+    expect(deriveFeeStatus({ status: 'pending', due_date: '2026-12-11' }, today)).toBe('pending');
+    expect(deriveFeeStatus({ status: 'pending', due_date: '2026-12-12' }, today)).toBe('pending');
+  });
+
+  it('respeta lo ya pagado y lo anulado por sobre la fecha', () => {
+    expect(deriveFeeStatus({ status: 'paid', due_date: '2020-01-01' }, today)).toBe('paid');
+    expect(deriveFeeStatus({ status: 'cancelled', due_date: '2020-01-01' }, today)).toBe('cancelled');
+    // Cuota impaga con fecha de pago registrada: manda el pago.
+    expect(deriveFeeStatus({ status: 'pending', due_date: '2020-01-01', payment_date: '2020-01-02' }, today)).toBe('paid');
   });
 });
 

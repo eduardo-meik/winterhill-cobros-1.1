@@ -302,6 +302,14 @@ test('el año elegido en el header manda en el módulo de matrícula', async ({ 
   await expect(page.getByRole('heading', { name: `Matrícula ${nextYear}` })).toBeVisible();
 });
 
+test('Aranceles marca como Vencido las cuotas cuya fecha ya pasó', async ({ page }) => {
+  await page.goto('/payments');
+  await expect(page.getByRole('heading', { name: 'Aranceles' })).toBeVisible();
+
+  // Antes del arreglo ninguna cuota mostraba Vencido: el estado guardado nunca cambia.
+  await expect(page.locator('table').getByText('Vencido').first()).toBeVisible({ timeout: 30000 });
+});
+
 test('una cuota de beca no convierte al estudiante en deudor', async ({ page }) => {
   const sample = await pickStudentWithoutDebt();
   await removeSeedFees();

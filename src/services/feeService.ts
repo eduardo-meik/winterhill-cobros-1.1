@@ -197,28 +197,27 @@ export function parseCalendarDate(value: string | null | undefined): Date | null
 /**
  * Process fees and compute real-time status based on due_date
  */
-function processFeesWithStatus(fees: any[]): Fee[] {
+export function deriveFeeStatus(
+  fee: { status?: string | null; payment_date?: string | null; due_date?: string | null },
+  today: Date = startOfToday()
+): Fee['status'] {
+  if (fee.status === 'cancelled') return 'cancelled';
+  if (fee.status === 'paid' || fee.payment_date) return 'paid';
+  const dueDate = parseCalendarDate(fee.due_date);
+  return dueDate && dueDate < today ? 'overdue' : 'pending';
+}
+
+function startOfToday(): Date {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+function processFeesWithStatus(fees: any[]): Fee[] {
+  const today = startOfToday();
 
   return fees.map(fee => {
-    let computedStatus = fee.status;
-    
-    // If already paid, keep paid status
-    if (fee.status === 'cancelled') {
-      computedStatus = 'cancelled';
-    } else if (fee.status === 'paid' || fee.payment_date) {
-      computedStatus = 'paid';
-    } else {
-      // Otherwise check if overdue
-      const dueDate = parseCalendarDate(fee.due_date);
-      
-      if (dueDate && dueDate < today) {
-        computedStatus = 'overdue';
-      } else {
-        computedStatus = 'pending';
-      }
-    }
+    const computedStatus = deriveFeeStatus(fee, today);
 
     // Flatten student data
     const student = fee.students ? {
