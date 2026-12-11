@@ -1,9 +1,8 @@
-import React, { useMemo } from 'react';
 import { Card, CardHeader, CardContent } from '../../ui/Card';
 import { ChartSkeleton } from '../../ui/Skeleton';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { useFeesQuery } from '../../../hooks/queries/useFeesQuery';
-import { format, parseISO, startOfMonth, addMonths } from 'date-fns';
+import { useDashboardSummaryQuery } from '../../../hooks/queries/useDashboardSummaryQuery';
+import { monthLabel } from '../../../utils/chartMonths';
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -29,40 +28,13 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 export function PaymentProjectionChart({ academicYear }) {
-  const { data: fees = [], isLoading: loading } = useFeesQuery();
+  const { data: summary, isLoading: loading } = useDashboardSummaryQuery(academicYear);
 
-  const data = useMemo(() => {
-    const now = new Date();
-    const monthlyData = {};
-
-    for (let i = 0; i < 6; i++) {
-      const monthDate = addMonths(now, i);
-      const monthKey = startOfMonth(monthDate).toISOString();
-      monthlyData[monthKey] = {
-        month: format(monthDate, 'MMM yyyy'),
-        projected: 0,
-        actual: 0
-      };
-    }
-
-    fees.forEach(fee => {
-      if (fee.status === 'cancelled' || !feeHasValidDueDate(fee)) {
-        return;
-      }
-
-      const dueDate = parseISO(fee.due_date);
-      const monthKey = startOfMonth(dueDate).toISOString();
-      if (monthlyData[monthKey]) {
-        const amount = parseFloat(fee.amount);
-        monthlyData[monthKey].projected += amount;
-        if (fee.status === 'paid') {
-          monthlyData[monthKey].actual += amount;
-        }
-      }
-    });
-
-    return Object.values(monthlyData);
-  }, [fees]);
+  const data = (summary?.paymentProjection ?? []).map(row => ({
+    month: monthLabel(row.month),
+    projected: Number(row.projected),
+    actual: Number(row.actual),
+  }));
 
   if (loading) {
     return <ChartSkeleton title="Proyección de Pagos" />;
@@ -101,8 +73,4 @@ export function PaymentProjectionChart({ academicYear }) {
       </CardContent>
     </Card>
   );
-}
-
-function feeHasValidDueDate(fee) {
-  return typeof fee?.due_date === 'string' && fee.due_date.trim() !== '';
 }
