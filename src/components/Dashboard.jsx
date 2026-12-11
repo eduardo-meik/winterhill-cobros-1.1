@@ -12,6 +12,7 @@ import { YearComparisonChart } from './dashboard/graphs/YearComparisonChart';
 import { StatCardSkeleton } from './ui/Skeleton';
 import { useFeesQuery } from '../hooks/queries/useFeesQuery';
 import { useAcademicYear } from '../contexts/AcademicYearContext';
+import { deriveFeeStatus } from '../services/feeService';
 import { subMonths } from 'date-fns';
 
 export default function Dashboard() {
@@ -27,6 +28,8 @@ export default function Dashboard() {
     if (!fees.length) return { activeDebtors: 0, totalDebt: 0, projectedIncome: 0, delinquencyRate: 0, previousDelinquencyRate: 0 };
 
     const now = new Date();
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
     const lastMonth = subMonths(now, 1);
 
     // Filter fees to the selected academic year. Becas (es_beca) are not debt for
@@ -46,9 +49,10 @@ export default function Dashboard() {
       .filter(f => f.status === 'pending')
       .reduce((sum, fee) => sum + parseFloat(fee.amount), 0);
 
-    const currentOverdue = yearFees.filter(f => f.status === 'overdue').length;
+    // El status guardado no avanza a 'overdue', así que la morosidad se deriva de due_date.
+    const currentOverdue = yearFees.filter(f => deriveFeeStatus(f, today) === 'overdue').length;
     const previousOverdue = yearFees.filter(f =>
-      f.status === 'overdue' &&
+      deriveFeeStatus(f, today) === 'overdue' &&
       new Date(f.due_date) <= lastMonth
     ).length;
 
