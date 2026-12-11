@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MatriculaWizard } from '../MatriculaWizard';
+import { AcademicYearProvider } from '../../../contexts/AcademicYearContext';
 import * as matriculaService from '../../../services/matricula';
 
 const mockUseAuth = jest.fn();
@@ -164,7 +165,9 @@ function renderWizard() {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MatriculaWizard />
+      <AcademicYearProvider>
+        <MatriculaWizard />
+      </AcademicYearProvider>
     </QueryClientProvider>
   );
 }
@@ -174,6 +177,16 @@ describe('MatriculaWizard assisted modals', () => {
     renderWizard();
     const button = await screen.findByRole('button', { name: '➕ Nuevo apoderado' });
     expect(button).toBeInTheDocument();
+  });
+
+  test('usa el año académico guardado, no el del calendario', async () => {
+    const nextYear = new Date().getFullYear() + 1;
+    localStorage.setItem('winterhill_academic_year', String(nextYear));
+
+    renderWizard();
+
+    expect(await screen.findByRole('heading', { name: `Matrícula ${nextYear}` })).toBeInTheDocument();
+    localStorage.clear();
   });
 
   test('shows student registration shortcut when guardian has no students', async () => {

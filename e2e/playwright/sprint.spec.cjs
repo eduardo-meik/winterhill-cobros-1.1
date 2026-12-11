@@ -291,6 +291,17 @@ test('el proceso 2027 está disponible en los selectores de año', async ({ page
   expect(yearOptions.some(option => option.includes('2027'))).toBe(true);
 });
 
+test('el año elegido en el header manda en el módulo de matrícula', async ({ page }) => {
+  const nextYear = new Date().getFullYear() + 1;
+  await page.goto('/matricula');
+  await expect(page.getByText('Modo asistido').first()).toBeVisible();
+
+  // Solo cambia el año: no selecciona apoderado, así que no crea matrículas en la base.
+  await page.locator('#year-selector').selectOption(String(nextYear));
+
+  await expect(page.getByRole('heading', { name: `Matrícula ${nextYear}` })).toBeVisible();
+});
+
 test('una cuota de beca no convierte al estudiante en deudor', async ({ page }) => {
   const sample = await pickStudentWithoutDebt();
   await removeSeedFees();

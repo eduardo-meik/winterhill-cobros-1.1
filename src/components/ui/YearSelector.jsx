@@ -32,7 +32,9 @@ export function YearSelector({ compact = false, className = '' }) {
   }
 
   const currentYear = new Date().getFullYear();
-  const isActive = academicYear >= currentYear;
+  const isCurrent = academicYear === currentYear;
+  const isUpcoming = academicYear === currentYear + 1;
+  const isActive = isCurrent || isUpcoming;
 
   return (
     <div className={clsx('flex items-center gap-2', className)}>
@@ -50,7 +52,7 @@ export function YearSelector({ compact = false, className = '' }) {
       >
         {availableYears.map((y) => (
           <option key={y} value={y}>
-            {y}{y >= currentYear ? ' ● Activo' : ' ○ Consulta'}
+            {y}{y === currentYear ? ' ● En curso' : y === currentYear + 1 ? ' ● Próximo' : ' ○ Histórico'}
           </option>
         ))}
       </select>
@@ -60,7 +62,7 @@ export function YearSelector({ compact = false, className = '' }) {
           ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
           : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'
       )}>
-        {isActive ? 'Activo' : 'Consulta'}
+        {isCurrent ? 'En curso' : isUpcoming ? 'Próximo' : 'Histórico'}
       </span>
     </div>
   );

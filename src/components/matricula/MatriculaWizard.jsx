@@ -15,6 +15,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAcademicYear } from '../../contexts/AcademicYearContext';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import toast from 'react-hot-toast';
@@ -51,8 +52,8 @@ export function MatriculaWizard() {
   const navigationState = location.state ?? {};
   const navigationGuardianId = navigationState.guardianId ?? null;
   const navigationGuardianSnapshot = navigationState.guardianSnapshot ?? null;
-  const currentYear = new Date().getFullYear();
-  const [year, setYear] = React.useState(currentYear);
+  // El año del header es la única fuente: cambiarlo aquí o allá mueve el mismo valor.
+  const { academicYear: year, setAcademicYear: setYear } = useAcademicYear();
   const [viewMode, setViewMode] = React.useState('dashboard');
 
   const assistedMode = user?.profile === 'ADMIN' || user?.profile === 'ASIST';
@@ -161,6 +162,8 @@ export function MatriculaWizard() {
   // Wire previewHtml into navigation's canProceed for step 2
   const canProceedWithPreview = () => {
     if (nav.step === 2) return !!docs.previewHtml;
+    // Sin cursos creados para el año no hay nada que matricular.
+    if (nav.step === 0 && availableYearCourses.length === 0) return false;
     return nav.canProceed();
   };
 
@@ -339,6 +342,7 @@ export function MatriculaWizard() {
               <StudentSelectionStep
                 year={year}
                 setYear={setYear}
+                courseCount={availableYearCourses.length}
                 allMyStudents={allMyStudents}
                 studentsError={studentsError}
                 students={students}
