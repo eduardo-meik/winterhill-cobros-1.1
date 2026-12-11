@@ -285,6 +285,20 @@ export async function getOrCreateEnrollment(guardianId: string, year: number): P
   return data;
 }
 
+// Cambia la condicion del alumno y exime su deuda del año. Solo staff (admin/asist).
+export async function setStudentPrioritario(studentId: string, year: number, prioritario: boolean): Promise<{ exempted_fees: number; exempted_total: number } | null> {
+  const { data, error } = await supabase.rpc('set_student_prioritario', {
+    p_student_id: studentId,
+    p_year: year,
+    p_prioritario: prioritario,
+  });
+  if (error) {
+    toast.error(error.message || 'No se pudo actualizar la condición del alumno');
+    return null;
+  }
+  return data as any;
+}
+
 // 3. Manage enrollment_students
 export async function listEnrollmentStudents(enrollmentId: string): Promise<StudentRecord[]> {
   try {

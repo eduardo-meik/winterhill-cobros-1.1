@@ -278,6 +278,13 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     setPrioritario(anyPrioritario);
   }, [students, studentEconomicMap]);
 
+  // Todos los alumnos prioritarios: solo entonces se anula el plan global y se
+  // bloquean las formas de pago.
+  const allPrioritario = useMemo(() => {
+    const enrolled = Array.isArray(students) ? students : [];
+    return enrolled.length > 0 && enrolled.every(st => studentEconomicMap[st.id]?.prioritario === true);
+  }, [students, studentEconomicMap]);
+
   // ---------- FIELD UPDATERS ----------
 
   const updateStudentEconomicField = (studentId, field, value) => {
@@ -325,6 +332,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     students.forEach(st => {
       const econ = studentEconomicMap[st.id];
       if (!econ) return;
+      if (econ.prioritario === true) return; // prioritario no aporta al total
       totalMatricula += Number(econ.monto_matricula) || 0;
       totalColegiatura += Number(econ.colegiatura_anual) || 0;
       totalDescuento += Number(econ.monto_total_descuento) || 0;
@@ -374,7 +382,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     let cantidadCuotas = Number(economic.cantidad_cuotas) || 0;
     let montoCuota = Number(economic.monto_cuota) || 0;
 
-    if (prioritario) {
+    if (allPrioritario) {
       colegiaturaAnual = 0;
       cantidadCuotas = 0;
       montoCuota = 0;
@@ -406,7 +414,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     const derivedMontoCuota = patch.cantidad_cuotas
       ? Math.round(Number(planColegiatura) / Number(patch.cantidad_cuotas))
       : 0;
-    const planMontoCuota = prioritario ? 0 : userMontoCuota > 0 ? userMontoCuota : derivedMontoCuota;
+    const planMontoCuota = allPrioritario ? 0 : userMontoCuota > 0 ? userMontoCuota : derivedMontoCuota;
 
     const localPlan = buildEnrollmentPaymentPlan({
       enrollmentYear: year,
@@ -460,6 +468,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     descuentoInfo,
     setDescuentoInfo,
     prioritario,
+    allPrioritario,
     cheques,
     setCheques,
     showChequesModal,

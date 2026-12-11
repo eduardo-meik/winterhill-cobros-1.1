@@ -27,6 +27,7 @@ import { BoxArrowInUpRight } from '../../Icons';
  * @param {Function} props.updateStudentEconomicField - field updater
  * @param {Function} props.updateStudentCourseForYear - course updater
  * @param {Function} props.handleSaveEconomic - save handler
+ * @param {Function} [props.onPrioritarioChange] - cambia la condicion del alumno y exime su deuda del año
  */
 export function EconomicDataStep({
   year,
@@ -48,7 +49,12 @@ export function EconomicDataStep({
   updateStudentEconomicField,
   updateStudentCourseForYear,
   handleSaveEconomic,
+  onPrioritarioChange,
+  allPrioritario,
 }) {
+  // Las formas de pago se bloquean solo si todos los alumnos son prioritarios;
+  // en una familia mixta el hermano que paga necesita su forma de pago.
+  const pagoBloqueado = allPrioritario ?? prioritario;
   return (
     <Card>
       <CardHeader>
@@ -96,23 +102,30 @@ export function EconomicDataStep({
                           type="checkbox"
                           className="w-4 h-4"
                           checked={Boolean(econ.prioritario)}
-                          onChange={e => updateStudentEconomicField(st.id, 'prioritario', e.target.checked)}
+                          onChange={e => (onPrioritarioChange
+                            ? onPrioritarioChange(st.id, e.target.checked)
+                            : updateStudentEconomicField(st.id, 'prioritario', e.target.checked))}
                         />
                         <span>Prioritario</span>
                       </label>
                     </div>
+                    {econ.prioritario === true && (
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                        Exento de pago en {year}: sin matrícula ni colegiatura. Sus cuotas impagas del año quedan anuladas y los pagos ya registrados se mantienen.
+                      </p>
+                    )}
                     <div className="grid md:grid-cols-3 gap-3 text-xs">
                       <div>
                         <label className="block mb-1 font-medium">Monto Matrícula (CLP)</label>
-                        <input type="number" className="w-full border rounded px-2 py-1" value={econ.monto_matricula || ''} onChange={e => updateStudentEconomicField(st.id, 'monto_matricula', e.target.value)} />
+                        <input type="number" disabled={econ.prioritario === true} className="w-full border rounded px-2 py-1 disabled:bg-gray-100 disabled:text-gray-400" value={econ.monto_matricula || ''} onChange={e => updateStudentEconomicField(st.id, 'monto_matricula', e.target.value)} />
                       </div>
                       <div>
                         <label className="block mb-1 font-medium">Colegiatura Anual (CLP)</label>
-                        <input type="number" className="w-full border rounded px-2 py-1" value={econ.colegiatura_anual || ''} onChange={e => updateStudentEconomicField(st.id, 'colegiatura_anual', e.target.value)} />
+                        <input type="number" disabled={econ.prioritario === true} className="w-full border rounded px-2 py-1 disabled:bg-gray-100 disabled:text-gray-400" value={econ.colegiatura_anual || ''} onChange={e => updateStudentEconomicField(st.id, 'colegiatura_anual', e.target.value)} />
                       </div>
                       <div>
                         <label className="block mb-1 font-medium">Cantidad Cuotas</label>
-                        <input type="number" className="w-full border rounded px-2 py-1" value={econ.cantidad_cuotas || ''} onChange={e => updateStudentEconomicField(st.id, 'cantidad_cuotas', e.target.value)} />
+                        <input type="number" disabled={econ.prioritario === true} className="w-full border rounded px-2 py-1 disabled:bg-gray-100 disabled:text-gray-400" value={econ.cantidad_cuotas || ''} onChange={e => updateStudentEconomicField(st.id, 'cantidad_cuotas', e.target.value)} />
                       </div>
                       <div>
                         <label className="block mb-1 font-medium">Monto por Cuota (CLP)</label>
@@ -205,40 +218,40 @@ export function EconomicDataStep({
           <div className="grid md:grid-cols-2 gap-3">
             <label className="flex items-center justify-between gap-2 p-3 border rounded cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
               <div className="flex items-center gap-2">
-                <input type="checkbox" checked={paymentMethod.cheques} disabled={prioritario} onChange={e => { setPaymentMethod({ ...paymentMethod, cheques: e.target.checked }); if (e.target.checked) setShowChequesModal(true); }} className="w-4 h-4" />
+                <input type="checkbox" checked={paymentMethod.cheques} disabled={pagoBloqueado} onChange={e => { setPaymentMethod({ ...paymentMethod, cheques: e.target.checked }); if (e.target.checked) setShowChequesModal(true); }} className="w-4 h-4" />
                 <span>📝 Cheques</span>
               </div>
-              <button type="button" title="Abrir cheques" aria-label="Abrir cheques" onClick={e => { e.preventDefault(); e.stopPropagation(); if (prioritario) return; setPaymentMethod({ ...paymentMethod, cheques: true }); setShowChequesModal(true); }} disabled={prioritario} className="inline-flex items-center justify-center rounded border border-gray-200 dark:border-gray-700 bg-white/70 dark:bg-dark-hover px-2 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
+              <button type="button" title="Abrir cheques" aria-label="Abrir cheques" onClick={e => { e.preventDefault(); e.stopPropagation(); if (pagoBloqueado) return; setPaymentMethod({ ...paymentMethod, cheques: true }); setShowChequesModal(true); }} disabled={pagoBloqueado} className="inline-flex items-center justify-center rounded border border-gray-200 dark:border-gray-700 bg-white/70 dark:bg-dark-hover px-2 py-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50">
                 <BoxArrowInUpRight />
               </button>
             </label>
             {paymentMethod.cheques && (
-              <Button variant="outline" size="sm" onClick={() => setShowChequesModal(true)} className="col-span-2" disabled={prioritario}>
+              <Button variant="outline" size="sm" onClick={() => setShowChequesModal(true)} className="col-span-2" disabled={pagoBloqueado}>
                 {cheques && cheques.length ? `✏️ Editar ${chequesButtonLabel}` : `➕ Agregar ${chequesButtonLabel}`}
               </Button>
             )}
             <label className="flex items-center gap-2 p-3 border rounded cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
-              <input type="checkbox" checked={paymentMethod.transferencia} disabled={prioritario} onChange={e => setPaymentMethod({ ...paymentMethod, transferencia: e.target.checked })} className="w-4 h-4" />
+              <input type="checkbox" checked={paymentMethod.transferencia} disabled={pagoBloqueado} onChange={e => setPaymentMethod({ ...paymentMethod, transferencia: e.target.checked })} className="w-4 h-4" />
               <span>💸 Transferencia Electrónica</span>
             </label>
             <label className="flex items-center gap-2 p-3 border rounded cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
-              <input type="checkbox" checked={paymentMethod.efectivo} disabled={prioritario} onChange={e => setPaymentMethod({ ...paymentMethod, efectivo: e.target.checked })} className="w-4 h-4" />
+              <input type="checkbox" checked={paymentMethod.efectivo} disabled={pagoBloqueado} onChange={e => setPaymentMethod({ ...paymentMethod, efectivo: e.target.checked })} className="w-4 h-4" />
               <span>💵 Pago en Efectivo</span>
             </label>
             <label className="flex items-center gap-2 p-3 border rounded cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
-              <input type="checkbox" checked={paymentMethod.tarjeta} disabled={prioritario} onChange={e => setPaymentMethod({ ...paymentMethod, tarjeta: e.target.checked })} className="w-4 h-4" />
+              <input type="checkbox" checked={paymentMethod.tarjeta} disabled={pagoBloqueado} onChange={e => setPaymentMethod({ ...paymentMethod, tarjeta: e.target.checked })} className="w-4 h-4" />
               <span>💳 Tarjeta de Crédito</span>
             </label>
             <label className="flex items-center gap-2 p-3 border rounded cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800">
-              <input type="checkbox" checked={paymentMethod.pagare} disabled={prioritario} onChange={e => setPaymentMethod({ ...paymentMethod, pagare: e.target.checked })} className="w-4 h-4" />
+              <input type="checkbox" checked={paymentMethod.pagare} disabled={pagoBloqueado} onChange={e => setPaymentMethod({ ...paymentMethod, pagare: e.target.checked })} className="w-4 h-4" />
               <span>📜 Pagaré</span>
             </label>
             <label className="flex items-center gap-2 p-3 border rounded cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 md:col-span-2">
-              <input type="checkbox" className="w-4 h-4" checked={descuentoPlanilla} disabled={prioritario} onChange={e => setDescuentoPlanilla(e.target.checked)} />
+              <input type="checkbox" className="w-4 h-4" checked={descuentoPlanilla} disabled={pagoBloqueado} onChange={e => setDescuentoPlanilla(e.target.checked)} />
               <span>🎁 Descuento por Planilla</span>
             </label>
           </div>
-          {descuentoPlanilla && !prioritario && (
+          {descuentoPlanilla && !pagoBloqueado && (
             <div className="mt-4 p-4 bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg space-y-3">
               <p className="text-xs text-yellow-800 dark:text-yellow-200 mb-3">ℹ️ Se generará una <strong>Autorización de Descuento</strong> en lugar de un Pagaré.</p>
               <div className="grid md:grid-cols-2 gap-3">

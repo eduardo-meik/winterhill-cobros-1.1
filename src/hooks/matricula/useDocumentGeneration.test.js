@@ -1,11 +1,26 @@
 import { act, renderHook } from '@testing-library/react';
 import { useDocumentGeneration } from './useDocumentGeneration';
 import { sendEmailViaFunction } from '../../services/email';
+import { approveEnrollmentPaymentPlans } from '../../services/matricula';
 
 jest.mock('../../services/matricula', () => ({
   ensureEnrollmentDocuments: jest.fn().mockResolvedValue(),
   finalizeEnrollmentConfirm: jest.fn().mockResolvedValue({ folio: '<folio>' }),
+  finalizeEnrollmentPreview: jest.fn().mockResolvedValue({ ok: true }),
+  approveEnrollmentPaymentPlans: jest.fn().mockResolvedValue(),
+  fetchCurrentApprovedPlan: jest.fn().mockResolvedValue(null),
   syncEnrollmentStudentCourses: jest.fn().mockResolvedValue(),
+  buildEnrollmentPaymentPlan: jest.fn(({ economic }) => {
+    const cuotas = Math.max(0, Number(economic?.cantidad_cuotas) || 0);
+    const total = Math.max(0, Number(economic?.colegiatura_anual) || 0);
+    const aplica = total > 0 && cuotas > 0;
+    return {
+      n_cuotas: aplica ? cuotas : 0,
+      monto_total: aplica ? total : 0,
+      monto_por_cuota: aplica ? Math.round(total / cuotas) : 0,
+      cuotas: [],
+    };
+  }),
 }));
 jest.mock('../../services/pdfGenerator', () => ({
   generatePDFFromHTML: jest.fn().mockResolvedValue(new Blob(['pdf'])),
@@ -48,4 +63,38 @@ test('escapes guardian, student and folio data in enrollment emails', async () =
   expect(html).toContain('&lt;año&gt;');
   expect(html).toContain('&lt;folio&gt;');
   expect(html).not.toContain('<script>');
+});
+
+test('un alumno prioritario queda sin cuotas y el hermano mantiene su plan', async () => {
+  const { result } = renderHook(() => useDocumentGeneration({
+    guardian: { id: 'guardian' },
+    enrollment: { id: 'enrollment', year: 2027, meta: {} },
+    students: [
+      { id: 'prioritario', whole_name: 'ALUMNO PRIORITARIO' },
+      { id: 'paga', whole_name: 'ALUMNO QUE PAGA' },
+    ],
+    year: 2027,
+    economic: { colegiatura_anual: 1000000, cantidad_cuotas: 10, dia_vencimiento: 5 },
+    studentEconomicMap: {
+      prioritario: { prioritario: true, colegiatura_anual: 1000000, cantidad_cuotas: 10 },
+      paga: { colegiatura_anual: 1000000, cantidad_cuotas: 10 },
+    },
+    prioritario: true,
+    paymentMethod: { transferencia: true },
+    aggregatedEconomicTotals: { cantidadCuotas: 10, diaVencimiento: 5 },
+    debtInfo: { total: 0, items: [] },
+    assistedMode: true,
+    availableYearCourses: [],
+    setEnrollment: jest.fn(),
+    setLoading: jest.fn(),
+    setStep: jest.fn(),
+    navigate: jest.fn(),
+  }));
+
+  await act(async () => result.current.handleFinalizePreview());
+
+  const plans = approveEnrollmentPaymentPlans.mock.calls[0]?.[1];
+  expect(plans.prioritario).toMatchObject({ n_cuotas: 0, monto_total: 0 });
+  expect(plans.paga.n_cuotas).toBe(10);
+  expect(plans.paga.monto_total).toBe(1000000);
 });
