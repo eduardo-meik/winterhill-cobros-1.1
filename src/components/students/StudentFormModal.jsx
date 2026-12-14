@@ -32,7 +32,7 @@ const getFreshDefaultValues = () => ({
   estado_std: 'MATRICULADO'
 });
 
-export function StudentFormModal({ isOpen, onClose, student = null, onSuccess }) {
+export function StudentFormModal({ isOpen, onClose, student = null, onSuccess, courseYear }) {
   const { 
     register, 
     handleSubmit, 
@@ -50,7 +50,11 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess })
   const { data: cursos = [] } = useCursosQuery();
   const queryClient = useQueryClient();
 
-  const currentYear = new Date().getFullYear();
+  // En el wizard de matrícula el curso debe ser del año que se matricula (p. ej. 2027),
+  // no del año calendario: si no, un ingreso nuevo queda con el curso de 2026 y el
+  // sistema lo toma como si hubiera cursado ese año (promoción al grado siguiente).
+  const fixedCourseYear = Number.isFinite(Number(courseYear)) ? Number(courseYear) : null;
+  const currentYear = fixedCourseYear ?? new Date().getFullYear();
   const selectedNivel = watch('nivel');
 
   // Filtrar cursos: por nivel seleccionado + año académico corriente
@@ -76,6 +80,7 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess })
   // Effect to reset form when student data changes or modal opens/closes
   useEffect(() => {
     if (isOpen) {
+      setShowOtherYears(false);
       if (student) {
         const studentDataForForm = {
           ...student,
@@ -472,7 +477,7 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess })
                       </option>
                     ))}
                   </select>
-                  {cursosOtrosAnios.length > 0 && (
+                  {!fixedCourseYear && cursosOtrosAnios.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setShowOtherYears(true)}
@@ -486,7 +491,7 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess })
                   )}
 
                   {/* Popup modal para seleccionar cursos de otros años */}
-                  {showOtherYears && (
+                  {!fixedCourseYear && showOtherYears && (
                     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40">
                       <div className="bg-white dark:bg-dark-card rounded-xl shadow-xl p-6 max-w-md w-full max-h-[70vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">

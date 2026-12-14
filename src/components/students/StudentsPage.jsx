@@ -311,6 +311,7 @@ export function StudentsPage() {
            onClose={handleCloseFormModal}
            student={selectedStudent}
            onSuccess={handleFormSuccess}
+           courseYear={academicYear}
          />
       )}
     </main>
