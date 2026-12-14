@@ -203,7 +203,7 @@ describe('PaymentDetailsModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar Cambios' }));
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('ya fue actualizada'));
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('ya cambió de estado'));
     });
   });
 });

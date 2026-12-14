@@ -46,6 +46,15 @@ export function useFeeMutations() {
         throw new Error('La cuota cambió de estado. Actualice la información antes de modificarla.');
       }
     },
+    onSuccess: (_result, variables) => {
+      // La recarga completa de Aranceles tarda decenas de segundos: el cambio se
+      // refleja al instante en la lista y la invalidación solo reconcilia después.
+      queryClient.setQueryData(['payments-fees'], (fees) =>
+        Array.isArray(fees)
+          ? fees.map((fee) => (fee.id === variables.id ? { ...fee, ...variables.data } : fee))
+          : fees,
+      );
+    },
     onSettled: invalidateFees,
   });
 
@@ -56,6 +65,11 @@ export function useFeeMutations() {
         .delete()
         .eq('id', id);
       if (error) throw error;
+    },
+    onSuccess: (_result, id) => {
+      queryClient.setQueryData(['payments-fees'], (fees) =>
+        Array.isArray(fees) ? fees.filter((fee) => fee.id !== id) : fees,
+      );
     },
     onSettled: invalidateFees,
   });

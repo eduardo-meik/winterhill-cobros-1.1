@@ -236,7 +236,7 @@ export function PaymentDetailsModal({ payment, onClose, onSuccess }) {
       console.error('Error:', error);
       const stale = String(error?.message || '').includes('La cuota cambió de estado');
       toast.error(stale
-        ? 'La cuota ya fue actualizada por otro usuario. Cierre esta ventana, revise el pago actualizado y vuelva a intentarlo.'
+        ? 'La cuota ya cambió de estado. Cierre esta ventana, revise el pago actualizado y vuelva a intentarlo.'
         : 'Error al actualizar el pago');
     }
   };

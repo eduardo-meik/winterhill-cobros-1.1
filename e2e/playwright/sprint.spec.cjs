@@ -443,6 +443,10 @@ test('se puede actualizar una cuota impaga vencida', async ({ page }) => {
     await expect(page.getByText('Pago actualizado exitosamente')).toBeVisible({ timeout: 20000 });
     await expect(page.getByText(/cambi[oó] de estado/i)).toBeHidden();
 
+    // La lista se refresca al guardar: la cuota ya pagada sale de "Por Cobrar" y
+    // reabrirla no muestra el estado viejo (antes quedaba en caché hasta 5 min).
+    await expect(seededRow).toBeHidden({ timeout: 45000 });
+
     const { data, error } = await admin.from('fee').select('status').eq('id', feeId).single();
     if (error) throw error;
     expect(data.status).toBe('paid');
