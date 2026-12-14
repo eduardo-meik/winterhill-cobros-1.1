@@ -252,6 +252,14 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
             const sameLetter = candidates.find(course => (course.letra_curso || '') === (expected.letra_curso || ''));
             const pick = sameLetter || (candidates.length === 1 ? candidates[0] : null);
             patch.curso_sugerido = pick ? pick.id : '';
+          } else {
+            // Ingreso nuevo (sin curso previo): el alumno ya trae el curso del año que
+            // se está matriculando; se usa ese para no obligar a buscarlo a mano.
+            const ownCourseId = st.curso_id || (typeof st.curso === 'string' ? st.curso : null);
+            const ownCourse = ownCourseId
+              ? availableYearCourses.find(course => course.id === ownCourseId)
+              : null;
+            if (ownCourse) patch.curso_sugerido = ownCourse.id;
           }
           return [st.id, { ...current, ...patch }];
         } catch (e) {

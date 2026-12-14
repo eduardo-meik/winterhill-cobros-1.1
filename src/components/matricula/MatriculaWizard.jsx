@@ -520,6 +520,7 @@ export function MatriculaWizard() {
         onClose={() => assisted.setStudentModalOpen(false)}
         student={null}
         onSuccess={handleStudentModalSuccess}
+        courseYear={year}
       />
 
       {/* Success Modal */}

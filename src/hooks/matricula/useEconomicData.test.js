@@ -46,4 +46,23 @@ describe('useEconomicData expected courses', () => {
       });
     }
   });
+
+  it('preselecciona el curso del propio alumno cuando es ingreso nuevo sin curso previo', async () => {
+    const nuevos = [{ id: 'nuevo', curso_id: 'c1' }];
+    const { result } = renderHook(() => useEconomicData({
+      enrollment,
+      students: nuevos,
+      year: 2027,
+      availableYearCourses,
+      setEnrollment,
+    }));
+
+    await waitFor(() => expect(rpcCalls).toHaveLength(1));
+    rpcCalls[0].resolve({
+      data: { expected: null, repite: false, reason: 'no_prior_course' },
+      error: null,
+    });
+
+    await waitFor(() => expect(result.current.studentEconomicMap.nuevo?.curso_sugerido).toBe('c1'));
+  });
 });
