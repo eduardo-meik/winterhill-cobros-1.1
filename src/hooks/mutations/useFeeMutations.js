@@ -12,6 +12,17 @@ export function guardStatuses(status) {
 }
 
 /**
+ * Refresca las vistas que leen cuotas: Aranceles (['payments-fees']) y el
+ * resumen del Dashboard. La lista guarda caché 5 min, así que sin esto sigue
+ * mostrando el estado anterior y el siguiente guardado choca con el control
+ * de estado ("La cuota cambió de estado").
+ */
+export function invalidateFeeQueries(queryClient) {
+  queryClient.invalidateQueries({ queryKey: ['payments-fees'] });
+  queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+}
+
+/**
  * Shared React Query mutation hooks for fee (payment) operations.
  * Centralises cache invalidation and loading state.
  * Components handle toast messages (they vary per use case).
@@ -20,8 +31,7 @@ export function guardStatuses(status) {
 export function useFeeMutations() {
   const queryClient = useQueryClient();
 
-  const invalidateFees = () =>
-    queryClient.invalidateQueries({ queryKey: ['fees'] });
+  const invalidateFees = () => invalidateFeeQueries(queryClient);
 
   const updateFee = useMutation({
     mutationFn: async ({ id, data, expectedStatus }) => {
@@ -36,7 +46,7 @@ export function useFeeMutations() {
         throw new Error('La cuota cambió de estado. Actualice la información antes de modificarla.');
       }
     },
-    onSuccess: () => invalidateFees(),
+    onSettled: invalidateFees,
   });
 
   const deleteFee = useMutation({
@@ -47,7 +57,7 @@ export function useFeeMutations() {
         .eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => invalidateFees(),
+    onSettled: invalidateFees,
   });
 
   return { updateFee, deleteFee };

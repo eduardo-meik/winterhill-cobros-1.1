@@ -10,6 +10,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { generateReceiptPdf } from '../../services/receiptGenerator';
 import { friendlyError } from '../../utils/friendlyError';
 import { useQueryClient } from '@tanstack/react-query';
+import { invalidateFeeQueries } from '../../hooks/mutations/useFeeMutations';
 
 const defaultValues = {
   student_id: '',
@@ -314,7 +315,7 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
               cashierName,
             });
           }
-          queryClient.invalidateQueries({ queryKey: ['fees'] });
+          invalidateFeeQueries(queryClient);
           reset();
           onSuccess();
           onClose();
@@ -359,7 +360,7 @@ export function RegisterPaymentModal({ isOpen, onClose, onSuccess, academicYear 
           cashierName,
         });
       }
-      queryClient.invalidateQueries({ queryKey: ['fees'] });
+      invalidateFeeQueries(queryClient);
       reset();
       onSuccess();
       onClose();

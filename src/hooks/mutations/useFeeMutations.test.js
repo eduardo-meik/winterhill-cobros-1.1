@@ -19,7 +19,8 @@ function renderMutations() {
   mockIn.mockReturnValue(builder);
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return renderHook(() => useFeeMutations(), { wrapper });
+  const hook = renderHook(() => useFeeMutations(), { wrapper });
+  return { ...hook, client };
 }
 
 beforeEach(() => {
@@ -55,4 +56,35 @@ test('guardStatuses equipara el estado derivado con el guardado', () => {
   expect(guardStatuses('pending')).toEqual(['pending']);
   expect(guardStatuses('paid')).toEqual(['paid']);
   expect(guardStatuses('cancelled')).toEqual(['cancelled']);
+});
+
+test('al guardar refresca la lista de Aranceles y el Dashboard, no una clave inexistente', async () => {
+  const { result, client } = renderMutations();
+  const invalidate = jest.spyOn(client, 'invalidateQueries');
+  mockSelect.mockResolvedValue({ data: [{ id: 'fee-1' }], error: null });
+
+  await act(async () => {
+    await result.current.updateFee.mutateAsync({
+      id: 'fee-1', expectedStatus: 'pending', data: { status: 'paid' },
+    });
+  });
+
+  const keys = invalidate.mock.calls.map(([arg]) => arg.queryKey);
+  expect(keys).toContainEqual(['payments-fees']);
+  expect(keys).toContainEqual(['dashboard-summary']);
+  expect(keys).not.toContainEqual(['fees']);
+});
+
+test('si el guardado falla por estado desactualizado igual refresca la lista', async () => {
+  const { result, client } = renderMutations();
+  const invalidate = jest.spyOn(client, 'invalidateQueries');
+  mockSelect.mockResolvedValue({ data: [], error: null });
+
+  await act(async () => {
+    await expect(result.current.updateFee.mutateAsync({
+      id: 'fee-1', expectedStatus: 'overdue', data: { status: 'paid' },
+    })).rejects.toThrow('La cuota cambió de estado');
+  });
+
+  expect(invalidate.mock.calls.map(([arg]) => arg.queryKey)).toContainEqual(['payments-fees']);
 });

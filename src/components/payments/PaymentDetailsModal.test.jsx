@@ -191,4 +191,19 @@ describe('PaymentDetailsModal', () => {
     expect(await screen.findByText('Anulado')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Editar Pago' })).not.toBeInTheDocument();
   });
+
+  it('explica que la cuota ya fue actualizada cuando el guardado choca con el estado guardado', async () => {
+    const toast = require('react-hot-toast').default;
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockUpdateFeeMutateAsync.mockRejectedValueOnce(new Error('La cuota cambió de estado. Actualice la información antes de modificarla.'));
+
+    render(<PaymentDetailsModal payment={{ ...payment, status: 'paid' }} onClose={onClose} onSuccess={onSuccess} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Pago' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Cambios' }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('ya fue actualizada'));
+    });
+  });
 });
