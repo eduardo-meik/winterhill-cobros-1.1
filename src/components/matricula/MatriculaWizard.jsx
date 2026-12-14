@@ -160,11 +160,18 @@ export function MatriculaWizard() {
     navigate,
   });
 
+  // Sin promoción automática: cada alumno necesita su curso del año elegido en Datos Económicos.
+  const hasMissingCourse = (students || []).some(st => {
+    const cursoId = econ.studentEconomicMap[st.id]?.curso_sugerido;
+    return !cursoId || !availableYearCourses.some(course => course.id === cursoId);
+  });
+
   // Wire previewHtml into navigation's canProceed for step 2
   const canProceedWithPreview = () => {
     if (nav.step === 2) return !!docs.previewHtml;
     // Sin cursos creados para el año no hay nada que matricular.
     if (nav.step === 0 && availableYearCourses.length === 0) return false;
+    if (nav.step === 1 && hasMissingCourse) return false;
     return nav.canProceed();
   };
 

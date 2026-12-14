@@ -109,12 +109,12 @@ El flujo se ejecuta en `Matricula > Wizard` y consta de tres etapas:
 3. Forzar contenido extenso para validar saltos de pagina.
 
 ### 5.5 Curso de matricula y repitencia
-El curso de cada alumno no se elige libremente: la plataforma solo ofrece los cursos del grado que le corresponde en el año que se matricula.
+En el paso *Datos Economicos*, el selector **Curso para matricula (año X)** ofrece todos los cursos del año que se esta matriculando y secretaria elige el curso de cada alumno. No hay promocion automatica: la plataforma ya no calcula ni preselecciona el "curso esperado" a partir del curso anterior.
 
-- **Promocion**: si el alumno aprobo, el curso esperado es el siguiente grado (8° Basico pasa a 1° Medio; 4° Medio no tiene curso siguiente: egresa).
-- **Repitencia**: si el alumno repite, se mantiene en el mismo grado. Se marca en la ficha del estudiante con el campo **¿Repite el curso actual?** (Sí/No), que tambien llega desde la encuesta de ingreso del apoderado. En la lista de estudiantes aparece la etiqueta *Repitente*.
-- **Cambio de seccion**: dentro del mismo grado se puede elegir cualquier seccion (por ejemplo 4° Basico A → 4° Basico B).
-- La validacion se aplica tambien en la base de datos: al finalizar la matricula, si el curso elegido no coincide con el grado esperado, el proceso se rechaza con el mensaje *"El curso de matricula no corresponde"*.
+- **Ingreso nuevo**: si el alumno fue registrado con un curso del año que se matricula, ese curso aparece preseleccionado; se puede cambiar por cualquier otro del mismo año.
+- **Alumnos que vienen de otro año**: el selector aparece vacio (*"Selecciona el curso que el alumno cursara en {año}"*) y el wizard no deja pasar a *Vista Previa* hasta elegir un curso para cada alumno.
+- **Al finalizar**: la base de datos solo valida que el curso exista y pertenezca al año de la matricula, y actualiza el curso del alumno al elegido. Si falta el curso se rechaza con *"Falta seleccionar el curso de matricula"*. Se mantiene el bloqueo de alumnos egresados de 4° Medio.
+- **Repitencia**: se marca en la ficha del estudiante con el campo **¿Repite el curso actual?** (Sí/No), que tambien llega desde la encuesta de ingreso del apoderado. En la lista de estudiantes aparece la etiqueta *Repitente*. Al finalizar, un repitente puede quedar en cualquier curso del año; se bloquea el egreso solo si no repite.
 - **Promocion Masiva** excluye alumnos retirados, egresados y repitentes: esos casos se matriculan uno a uno desde el wizard.
 - **Portal del apoderado**: la matrícula la crea el colegio. El apoderado no puede iniciarla por su cuenta: si no existe una matrícula creada por el colegio, el portal solo informa que el proceso está en preparación. Cuando el colegio aprueba el plan de pagos, el apoderado puede revisar y completar los pasos pendientes.
 - **Alerta de deuda**: antes de continuar, el wizard bloquea la matrícula si el apoderado mantiene cuotas `pending` o `overdue`. No se consideran deuda las cuotas marcadas como beca ni las de un año cuyo plan de matrícula quedó en **0 cuotas** para ese alumno (o en 0 cuotas global en una matrícula marcada como prioritario). Ojo: estar en categoría `PRIORITARIA` no exime por sí solo, porque hay alumnos prioritarios con copago. El enlace *Ver detalle de la deuda* muestra alumno, año, cuota, vencimiento y monto, y distingue los años anteriores al que se está matriculando; el mismo detalle aparece en el aviso de documento de regularización pendiente de firma.

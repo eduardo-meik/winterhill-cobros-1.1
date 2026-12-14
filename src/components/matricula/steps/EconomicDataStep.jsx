@@ -69,25 +69,11 @@ export function EconomicDataStep({
               {students.map(st => {
                 const econ = studentEconomicMap[st.id] || {};
                 const baseCursoLabel = st.curso_nombre || st.curso || '';
-                // Sólo se ofrecen cursos del grado que le corresponde al alumno.
-                const expected = econ.expected_grade;
-                const expectedCourses = expected
-                  ? availableYearCourses.filter(course =>
-                      Number(course.nivel) === expected.nivel &&
-                      Number(course.cod_curso) === expected.cod_curso
-                    )
-                  : [];
-                const filteredOptions = expectedCourses.length > 0 ? expectedCourses : availableYearCourses;
-                // Si el curso guardado quedó fuera del filtro, se muestra igual para no ocultarlo.
-                const savedCourse = econ.curso_sugerido
-                  ? availableYearCourses.find(course => course.id === econ.curso_sugerido)
-                  : null;
-                const courseOptions = savedCourse && !filteredOptions.includes(savedCourse)
-                  ? [savedCourse, ...filteredOptions]
-                  : filteredOptions;
-                const expectedLabel = expected
-                  ? `${expected.cod_curso}° ${expected.nivel === 310 ? 'Medio' : 'Básico'}`
-                  : null;
+                // Sin promoción automática: se ofrecen todos los cursos del año y
+                // secretaría elige el que corresponde al alumno.
+                const courseOptions = availableYearCourses;
+                const hasCourse = Boolean(econ.curso_sugerido)
+                  && availableYearCourses.some(course => course.id === econ.curso_sugerido);
                 return (
                   <div key={st.id} className="border rounded-lg p-3 bg-gray-50 dark:bg-gray-900/30 space-y-2">
                     <div className="flex justify-between items-center gap-2">
@@ -157,15 +143,11 @@ export function EconomicDataStep({
                             return <option key={curso.id} value={curso.id}>{baseLabel}{yearLabel}</option>;
                           })}
                         </select>
-                        {econ.expected_reason === 'graduated' ? (
-                          <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
-                            El alumno egresó de 4° Medio: no puede matricularse.
+                        {!hasCourse && (
+                          <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                            Selecciona el curso que el alumno cursará en {year}.
                           </p>
-                        ) : expectedLabel ? (
-                          <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                            {econ.repite ? 'Repitente: se mantiene en el mismo grado.' : 'Promoción: siguiente grado.'} Curso esperado: {expectedLabel}.
-                          </p>
-                        ) : null}
+                        )}
                       </div>
                     </div>
                   </div>

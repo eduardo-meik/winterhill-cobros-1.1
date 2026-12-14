@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { supabase } from '../../services/supabase';
 import {
   updateEnrollmentMeta,
   getChequesForEnrollment,
@@ -205,77 +204,31 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     });
   }, [students, economic, descuentoInfo]);
 
-  // Curso esperado por alumno (siguiente grado, o el mismo si repite).
-  // Se guarda en el mapa para filtrar el selector y para enviarlo al finalizar.
+  // Sin promoción automática: el curso para matrícula lo elige secretaría y se ve
+  // en "Datos Económicos". Solo se preselecciona el curso del propio alumno
+  // cuando ya pertenece al año que se matricula (ingreso nuevo).
   useEffect(() => {
     if (!Array.isArray(students) || students.length === 0) return;
     if (!Array.isArray(availableYearCourses) || availableYearCourses.length === 0) return;
-
-    const fetchExpectedCourses = async () => {
-      // Se recalcula también cuando cambia el año de matrícula.
-      const pending = students.filter(st => {
-        const econ = studentEconomicMap[st.id];
-        return st?.id && (!econ?.expected_grade || econ.expected_year !== year);
-      });
-      if (pending.length === 0) return;
-
-      // One round of concurrent requests instead of one call per student in series.
-      const results = await Promise.all(pending.map(async (st) => {
-        try {
-          const { data, error } = await supabase.rpc('get_student_expected_course', {
-            p_student_id: st.id,
-            p_target_year: year,
-          });
-          if (error) {
-            console.warn('Expected course error for student:', error?.message || error);
-            return null;
-          }
-          const current = studentEconomicMap[st.id] || {};
-          const expected = data?.expected || null;
-          const patch = {
-            expected_year: year,
-            expected_grade: expected
-              ? { nivel: Number(expected.nivel), cod_curso: Number(expected.cod_curso) }
-              : null,
-            expected_reason: data?.reason || null,
-            repite: Boolean(data?.repite),
-          };
-          const keepSelection = current.curso_sugerido
-            && availableYearCourses.some(course => course.id === current.curso_sugerido);
-          if (keepSelection) {
-            patch.curso_sugerido = current.curso_sugerido;
-          } else if (expected) {
-            const candidates = availableYearCourses.filter(course =>
-              Number(course.nivel) === patch.expected_grade.nivel &&
-              Number(course.cod_curso) === patch.expected_grade.cod_curso
-            );
-            const sameLetter = candidates.find(course => (course.letra_curso || '') === (expected.letra_curso || ''));
-            const pick = sameLetter || (candidates.length === 1 ? candidates[0] : null);
-            patch.curso_sugerido = pick ? pick.id : '';
-          } else {
-            // Ingreso nuevo (sin curso previo): el alumno ya trae el curso del año que
-            // se está matriculando; se usa ese para no obligar a buscarlo a mano.
-            const ownCourseId = st.curso_id || (typeof st.curso === 'string' ? st.curso : null);
-            const ownCourse = ownCourseId
-              ? availableYearCourses.find(course => course.id === ownCourseId)
-              : null;
-            if (ownCourse) patch.curso_sugerido = ownCourse.id;
-          }
-          return [st.id, { ...current, ...patch }];
-        } catch (e) {
-          console.error('Error fetching expected course:', e?.message || e);
-          return null;
+    setStudentEconomicMap(prev => {
+      let changed = false;
+      const next = { ...prev };
+      students.forEach(st => {
+        if (!st?.id) return;
+        const current = next[st.id] || {};
+        if (current.curso_sugerido) return;
+        const ownCourseId = st.curso_id || (typeof st.curso === 'string' ? st.curso : null);
+        const ownCourse = ownCourseId
+          ? availableYearCourses.find(course => course.id === ownCourseId)
+          : null;
+        if (ownCourse) {
+          next[st.id] = { ...current, curso_sugerido: ownCourse.id };
+          changed = true;
         }
-      }));
-
-      const updates = Object.fromEntries(results.filter(Boolean));
-      if (Object.keys(updates).length > 0) {
-        setStudentEconomicMap(prev => ({ ...prev, ...updates }));
-      }
-    };
-
-    fetchExpectedCourses();
-  }, [students, availableYearCourses, year]);
+      });
+      return changed ? next : prev;
+    });
+  }, [students, availableYearCourses]);
 
   // Update prioritario flag when any student is marked prioritario
   useEffect(() => {
