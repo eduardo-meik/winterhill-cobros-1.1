@@ -213,6 +213,22 @@ describe('Contrato de Prestación + anexos', () => {
     expect(pagareTemplate).toMatch(/@media print\s*\{[\s\S]*?\.page\s*\{[^}]*width:\s*100%/);
   });
 
+  it('genera el anexo prioritario como documento individual', () => {
+    const payload = buildPrestacionPayload({
+      guardian,
+      year: 2025,
+      students,
+      economic: undefined,
+      paymentMethod: undefined,
+    });
+
+    const prioritario = renderSingleDocument(payload, 'prioritario');
+
+    expect(prioritario).toContain('Anexo Prioritario / Ley SEP');
+    expect(prioritario).toContain('Ana González');
+    expect(prioritario).toContain('Alumno Uno');
+  });
+
   it.each(scenarios)('genera %s', (scenario) => {
     const plan = computeEnrollmentDocumentPlan({
       prioritario: !!scenario.prioritario,

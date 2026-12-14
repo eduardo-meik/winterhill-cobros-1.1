@@ -1174,10 +1174,11 @@ export function renderPrestacionWithAnnex(payload: PrestacionPayload, options: {
   return mergeHtmlDocuments([mainHtml, annexHtml]);
 }
 
-export function renderSingleDocument(payload: PrestacionPayload, type: 'contract' | 'pagare' | 'descuento'): string {
+export function renderSingleDocument(payload: PrestacionPayload, type: 'contract' | 'pagare' | 'descuento' | 'prioritario'): string {
   let template = templates.prestacion;
   if (type === 'pagare') template = templates.pagare;
   if (type === 'descuento') template = templates.descuento;
+  if (type === 'prioritario') template = templates.prioritario;
   
   return renderTemplate(template, payload);
 }

@@ -254,11 +254,13 @@ export function useDocumentGeneration({
       const contractOnlyHtml = renderSingleDocument(prestacionPayload, 'contract');
       const pagareHtml = !prioritario && paymentMethod.pagare ? renderSingleDocument(prestacionPayload, 'pagare') : null;
       const descuentoHtml = !prioritario && descuentoPlanilla ? renderSingleDocument(prestacionPayload, 'descuento') : null;
+      const prioritarioHtml = prioritario ? renderSingleDocument(prestacionPayload, 'prioritario') : null;
       setPreviewParts({
         contractHtml: contractOnlyHtml,
         pagareHtml,
         descuentoHtml,
-        excluded: { contract: false, pagare: false, descuento: false },
+        prioritarioHtml,
+        excluded: { contract: false, pagare: false, descuento: false, prioritario: false },
         selected: 'contract',
       });
     } catch (e) {
@@ -308,6 +310,20 @@ export function useDocumentGeneration({
     }
   }, [guardian, enrollment, _buildPayload, prioritario, descuentoPlanilla, paymentMethod, cheques, user, setLoading, setStep]);
 
+  // ---------- BUNDLE ----------
+
+  const _buildPreviewBundleHtml = useCallback(() => {
+    if (!previewParts) return previewHtml;
+    const parts = [];
+    if (!previewParts.excluded?.contract && previewParts.contractHtml) parts.push(previewParts.contractHtml);
+    if (!prioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
+    if (!prioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
+    if (prioritario && previewParts.prioritarioHtml && !previewParts.excluded?.prioritario) parts.push(previewParts.prioritarioHtml);
+    if (parts.length === 0 && previewParts.contractHtml) parts.push(previewParts.contractHtml);
+    if (parts.length === 0) return previewHtml;
+    return parts.length === 1 ? parts[0] : mergeHtmlDocuments(parts);
+  }, [previewHtml, previewParts, prioritario]);
+
   // ---------- DOWNLOAD PDF ----------
 
   const handleDownloadPDF = useCallback(async () => {
@@ -319,15 +335,7 @@ export function useDocumentGeneration({
       toast.loading('Generando PDF...', { id: 'pdf-download' });
       const folioNumber = documentRecord?.id ? documentRecord.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-8);
 
-      let htmlForDownload = previewHtml;
-      if (previewParts) {
-        const parts = [];
-        if (!previewParts.excluded?.contract && previewParts.contractHtml) parts.push(previewParts.contractHtml);
-        if (!prioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
-        if (!prioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
-        if (parts.length === 0 && previewParts.contractHtml) parts.push(previewParts.contractHtml);
-        if (parts.length > 0) htmlForDownload = parts.length === 1 ? parts[0] : mergeHtmlDocuments(parts);
-      }
+      const htmlForDownload = _buildPreviewBundleHtml();
 
       const pdfBlob = await generatePDFFromHTML({
         htmlContent: htmlForDownload,
@@ -347,7 +355,7 @@ export function useDocumentGeneration({
         toast.error('Error al generar el PDF. Por favor, intente nuevamente o contacte a soporte técnico si el problema persiste.', { id: 'pdf-download' });
       }
     }
-  }, [previewHtml, guardian, documentRecord, previewParts, prioritario, year]);
+  }, [previewHtml, guardian, documentRecord, _buildPreviewBundleHtml, year]);
 
   // ---------- PRINT ----------
 
@@ -366,13 +374,14 @@ export function useDocumentGeneration({
           return;
         }
         htmlToPrint = previewParts.pagareHtml;
-      } else if (previewParts) {
-        const parts = [];
-        if (!previewParts.excluded?.contract && previewParts.contractHtml) parts.push(previewParts.contractHtml);
-        if (!prioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
-        if (!prioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
-        if (parts.length === 1) htmlToPrint = parts[0];
-        else if (parts.length > 1) htmlToPrint = mergeHtmlDocuments(parts);
+      } else if (mode === 'prioritario') {
+        if (!previewParts?.prioritarioHtml) {
+          toast.error('No hay anexo prioritario disponible para imprimir.');
+          return;
+        }
+        htmlToPrint = previewParts.prioritarioHtml;
+      } else {
+        htmlToPrint = _buildPreviewBundleHtml();
       }
 
       const printWindow = window.open('', '_blank');
@@ -388,7 +397,7 @@ export function useDocumentGeneration({
       console.error('Print error:', err?.message || err);
       toast.error('Error al abrir la ventana de impresión. Verifique que su navegador permita ventanas emergentes.');
     }
-  }, [previewHtml, previewParts, prioritario]);
+  }, [previewHtml, previewParts, _buildPreviewBundleHtml]);
 
   // ---------- INDIVIDUAL PDF DOWNLOAD ----------
 
@@ -431,7 +440,8 @@ export function useDocumentGeneration({
       const pdfBlob = await generatePDFFromHTML({
         htmlContent: html, includeHeader: true, includeSignatureSection: true, folioNumber, guardianRun: guardian.run,
       });
-      const filename = `${type === 'contract' ? 'Contrato' : type === 'pagare' ? 'Pagare' : 'Anexo_Descuento'}_${year}_${guardian.run}.pdf`;
+      const typeLabel = { contract: 'Contrato', pagare: 'Pagare', descuento: 'Anexo_Descuento', prioritario: 'Anexo_Prioritario' }[type] || 'Documento';
+      const filename = `${typeLabel}_${year}_${guardian.run}.pdf`;
       downloadPDFBlob(pdfBlob, filename);
       toast.success('Descarga completada', { id: 'pdf-download-single' });
     } catch (e) {
@@ -457,7 +467,7 @@ export function useDocumentGeneration({
       toast.loading('Generando y enviando Pagaré...', { id: 'pagare-send' });
       const folioNumber = documentRecord?.id ? documentRecord.id.substring(0, 8).toUpperCase() : Date.now().toString().slice(-8);
       const pdfBlob = await generatePDFFromHTML({
-        htmlContent: previewHtml, includeHeader: true, includeSignatureSection: true, folioNumber, guardianRun: guardian.run,
+        htmlContent: _buildPreviewBundleHtml(), includeHeader: true, includeSignatureSection: true, folioNumber, guardianRun: guardian.run,
       });
       const base64 = await blobToBase64(pdfBlob);
       const filename = `Contrato_Prestacion_${year}_${guardian?.run || 'documento'}.pdf`;
@@ -476,7 +486,7 @@ export function useDocumentGeneration({
     } finally {
       setSendingPagare(false);
     }
-  }, [previewHtml, guardian, documentRecord, year]);
+  }, [previewHtml, guardian, documentRecord, year, _buildPreviewBundleHtml]);
 
   // ---------- SIGN ----------
 

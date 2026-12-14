@@ -122,6 +122,16 @@ export function PreviewStep({
                     Anexo Descuento
                   </button>
                 )}
+                {previewParts.prioritarioHtml && prioritario && (
+                  <button
+                    type="button"
+                    className={`px-2 py-1 rounded border text-xs ${previewParts.selected === 'prioritario' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700'}`}
+                    onClick={() => setPreviewParts(p => ({ ...p, selected: 'prioritario' }))}
+                    disabled={previewParts.excluded?.prioritario}
+                  >
+                    Anexo Prioritario
+                  </button>
+                )}
               </div>
 
               <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-lg p-1">
@@ -130,6 +140,7 @@ export function PreviewStep({
                     let currentHtml = previewParts.contractHtml;
                     if (previewParts.selected === 'pagare') currentHtml = previewParts.pagareHtml || previewParts.contractHtml;
                     if (previewParts.selected === 'descuento') currentHtml = previewParts.descuentoHtml || previewParts.contractHtml;
+                    if (previewParts.selected === 'prioritario') currentHtml = previewParts.prioritarioHtml || previewParts.contractHtml;
                     return <HtmlIframePreview title="Vista previa del documento" html={currentHtml || previewHtml} height={600} />;
                   })()}
                 </div>
@@ -163,8 +174,11 @@ export function PreviewStep({
                   {previewParts.pagareHtml && !prioritario && (
                     <Button variant="outline" onClick={() => handlePrint('pagare')} disabled={loading}>🖨️ Imprimir Pagaré</Button>
                   )}
+                  {previewParts.prioritarioHtml && prioritario && (
+                    <Button variant="outline" onClick={() => handlePrint('prioritario')} disabled={loading}>🖨️ Imprimir Anexo Prioritario</Button>
+                  )}
                   <Button variant="outline" onClick={() => handlePrint('all')} disabled={loading}>
-                    🖨️ Imprimir {previewParts.pagareHtml && !prioritario ? 'Ambos' : 'Todo'}
+                    🖨️ Imprimir {((previewParts.pagareHtml && !prioritario) || (previewParts.prioritarioHtml && prioritario)) ? 'Ambos' : 'Todo'}
                   </Button>
                   <Button variant="outline" onClick={handleSendPagareEmail} disabled={loading || sendingPagare || !guardian?.email} title={!guardian?.email ? 'Apoderado sin email' : ''}>
                     {sendingPagare ? 'Enviando…' : 'Enviar por correo'}
@@ -189,6 +203,9 @@ export function PreviewStep({
                   {!prioritario && descuentoPlanilla && (
                     <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('descuento')} disabled={loading}>🎁 Anexo Descuento</Button>
                   )}
+                  {prioritario && previewParts.prioritarioHtml && (
+                    <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('prioritario')} disabled={loading}>📄 Anexo Prioritario</Button>
+                  )}
                 </div>
 
                 {/* Include/exclude toggles */}
@@ -206,6 +223,7 @@ export function PreviewStep({
                           if (!checked && p?.selected === 'contract') {
                             if (!nextExcluded.pagare && p?.pagareHtml) nextSelected = 'pagare';
                             else if (!nextExcluded.descuento && p?.descuentoHtml) nextSelected = 'descuento';
+                            else if (!nextExcluded.prioritario && p?.prioritarioHtml) nextSelected = 'prioritario';
                           }
                           return { ...p, excluded: nextExcluded, selected: nextSelected };
                         });
@@ -253,6 +271,26 @@ export function PreviewStep({
                         }}
                       />
                       <span>Anexo Descuento</span>
+                    </label>
+                  )}
+                  {previewParts.prioritarioHtml && prioritario && (
+                    <label className="flex items-center gap-1 text-[11px]">
+                      <input
+                        type="checkbox"
+                        checked={!previewParts.excluded?.prioritario}
+                        onChange={e => {
+                          const checked = e.target.checked;
+                          setPreviewParts(p => {
+                            const nextExcluded = { ...(p?.excluded || {}), prioritario: !checked };
+                            let nextSelected = p?.selected || 'contract';
+                            if (!checked && p?.selected === 'prioritario') {
+                              nextSelected = 'contract';
+                            }
+                            return { ...p, excluded: nextExcluded, selected: nextSelected };
+                          });
+                        }}
+                      />
+                      <span>Anexo Prioritario</span>
                     </label>
                   )}
                 </div>

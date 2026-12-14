@@ -126,6 +126,63 @@ test('handlePrint permite imprimir contrato, pagaré o ambos', async () => {
   }
 });
 
+test('handlePrint incluye el anexo prioritario cuando el alumno es prioritario', async () => {
+  jest.useFakeTimers();
+  const print = jest.fn();
+  const write = jest.fn();
+  const openSpy = jest.spyOn(window, 'open').mockReturnValue({
+    document: { open: jest.fn(), write, close: jest.fn() },
+    focus: jest.fn(),
+    print,
+  });
+
+  try {
+    const { result } = renderHook(() => useDocumentGeneration({
+      guardian: { id: 'guardian' },
+      enrollment: { id: 'enrollment', year: 2026, meta: {} },
+      students: [],
+      year: 2026,
+      economic: {},
+      studentEconomicMap: {},
+      availableYearCourses: [],
+      prioritario: true,
+      paymentMethod: {},
+      descuentoInfo: {},
+      debtInfo: { total: 0, items: [] },
+      setEnrollment: jest.fn(),
+      setLoading: jest.fn(),
+      setStep: jest.fn(),
+      navigate: jest.fn(),
+    }));
+
+    act(() => {
+      result.current.setPreviewHtml('<html>CONTRATO</html>');
+      result.current.setPreviewParts({
+        contractHtml: '<html>CONTRATO</html>',
+        pagareHtml: null,
+        descuentoHtml: null,
+        prioritarioHtml: '<html>ANEXO_PRIORITARIO</html>',
+        excluded: {},
+        selected: 'contract',
+      });
+    });
+
+    await act(async () => result.current.handlePrint('prioritario'));
+    const prioritario = write.mock.calls.map(call => call[0]).join('');
+    expect(prioritario).toContain('ANEXO_PRIORITARIO');
+    expect(prioritario).not.toContain('CONTRATO');
+
+    write.mockClear();
+    await act(async () => result.current.handlePrint('all'));
+    const prioritarioBundle = write.mock.calls.map(call => call[0]).join('');
+    expect(prioritarioBundle).toContain('CONTRATO');
+    expect(prioritarioBundle).toContain('ANEXO_PRIORITARIO');
+  } finally {
+    openSpy.mockRestore();
+    jest.useRealTimers();
+  }
+});
+
 test('un alumno prioritario queda sin cuotas y el hermano mantiene su plan', async () => {
   const { result } = renderHook(() => useDocumentGeneration({
     guardian: { id: 'guardian' },
