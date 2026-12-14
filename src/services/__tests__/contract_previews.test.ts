@@ -47,8 +47,10 @@ import {
   buildPagareDeudaPayload,
   GuardianRecord,
   StudentRecord,
+  mergeHtmlDocuments,
   renderPagareDeuda,
   renderPrestacionWithAnnex,
+  renderSingleDocument,
 } from '../matricula';
 
 describe('Contrato de Prestación + anexos', () => {
@@ -184,6 +186,31 @@ describe('Contrato de Prestación + anexos', () => {
     }));
     expect(debt).toContain('Alumno &lt;script&gt;alert(1)&lt;/script&gt;');
     expect(debt).toContain('<pre style=');
+  });
+
+  it('combina contrato y pagaré en un solo HTML con salto de página', () => {
+    const payload = buildPrestacionPayload({
+      guardian,
+      year: 2025,
+      students,
+      economic,
+      paymentMethod: { pagare: true },
+    });
+
+    const contract = renderSingleDocument(payload, 'contract');
+    const pagare = renderSingleDocument(payload, 'pagare');
+    const merged = mergeHtmlDocuments([contract, pagare]);
+
+    expect(merged.match(/<html[\s>]/gi)).toHaveLength(1);
+    expect(merged.match(/<head[\s>]/gi)).toHaveLength(1);
+    expect(merged).toContain('<div class="page-break"></div>');
+    expect(merged).toContain('page-break-after: always');
+    expect(merged.indexOf('Contrato de Prestación de Servicios Educacionales')).toBeLessThan(
+      merged.indexOf('Anexo - Pagaré')
+    );
+
+    const pagareTemplate = fs.readFileSync(path.join(process.cwd(), 'contratos', 'pagare.html'), 'utf8');
+    expect(pagareTemplate).toMatch(/@media print\s*\{[\s\S]*?\.page\s*\{[^}]*width:\s*100%/);
   });
 
   it.each(scenarios)('genera %s', (scenario) => {

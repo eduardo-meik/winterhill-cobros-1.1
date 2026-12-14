@@ -149,12 +149,13 @@
 
     /* Para ver en pantalla (Screen) simulamos la hoja */
     @media screen {
-      body { background: #e0e0e0; padding: 20px; display: flex; justify-content: center; }
+      body { background: #e0e0e0; padding: 12px; display: flex; justify-content: center; }
       .page-simulation {
         background: white;
-        width: 210mm;
-        min-height: 297mm;
-        padding: var(--header-height) 15mm var(--footer-height) 15mm;
+        width: 100%;
+        max-width: 210mm;
+        min-height: auto;
+        padding: 12mm;
         box-shadow: 0 0 10px rgba(0,0,0,0.1);
         position: relative;
         box-sizing: border-box;
@@ -166,7 +167,8 @@
 
     @media print {
       body { background: white; padding: 0; display: block; }
-      .page-simulation { width: 100%; padding: 0; box-shadow: none; margin: 0; }
+      .page-simulation { width: 100%; min-height: 0; padding: 0; box-shadow: none; margin: 0; }
+      .page-break { break-after: page; page-break-after: always; }
     }
   </style>
 </head>

@@ -1142,6 +1142,21 @@ function stripFixedPrintElements(html: string): string {
     .replace(/<div[^>]*class="[^"]*\bprint-footer\b[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '');
 }
 
+export function mergeHtmlDocuments(documents: string[]): string {
+  const parts = documents.filter(Boolean).map(extractHtmlSections);
+  if (parts.length === 0) return '';
+
+  const first = parts[0];
+  const doctype = first.doctype || '<!doctype html>';
+  const htmlTag = first.htmlTag || '<html>';
+  const bodyTag = first.bodyTag || '<body>';
+  const pageBreakStyle = '<style>.page-break { height: 0; break-after: page; page-break-after: always; }</style>';
+  const mergedHead = [...parts.map(p => p.head.trim()).filter(Boolean), pageBreakStyle].join('\n');
+  const mergedBody = parts.map(p => p.body.trim()).filter(Boolean).join('\n<div class="page-break"></div>\n');
+
+  return `${doctype}\n${htmlTag}\n<head>\n${mergedHead}\n</head>\n${bodyTag}\n${mergedBody}\n</body>\n</html>`;
+}
+
 export function renderPrestacionWithAnnex(payload: PrestacionPayload, options: { annex?: 'descuento' | 'pagare' | null } = {}): string {
   const mainHtml = renderTemplate(templates.prestacion, payload);
   const annexType = options.annex;
@@ -1150,28 +1165,9 @@ export function renderPrestacionWithAnnex(payload: PrestacionPayload, options: {
   }
 
   const annexTemplate = annexType === 'descuento' ? templates.descuento : templates.pagare;
-  const annexHtml = renderTemplate(annexTemplate, payload);
+  const annexHtml = stripFixedPrintElements(renderTemplate(annexTemplate, payload));
 
-  const baseParts = extractHtmlSections(mainHtml);
-  const annexParts = extractHtmlSections(annexHtml);
-
-  const mergedHead = [baseParts.head.trim(), annexParts.head.trim()]
-    .filter(Boolean)
-    .join('\n');
-
-  const cleanedAnnexBody = stripFixedPrintElements(annexParts.body).trim();
-  const bodySegments = [baseParts.body.trim()];
-  if (cleanedAnnexBody) {
-    bodySegments.push('<div class="page-break"></div>');
-    bodySegments.push(cleanedAnnexBody);
-  }
-  const mergedBody = bodySegments.join('\n');
-
-  const doctype = baseParts.doctype || '<!doctype html>';
-  const htmlTag = baseParts.htmlTag || '<html>';
-  const bodyTag = baseParts.bodyTag || '<body>';
-
-  return `${doctype}\n${htmlTag}\n<head>\n${mergedHead}\n</head>\n${bodyTag}\n${mergedBody}\n</body>\n</html>`;
+  return mergeHtmlDocuments([mainHtml, annexHtml]);
 }
 
 export function renderSingleDocument(payload: PrestacionPayload, type: 'contract' | 'pagare' | 'descuento'): string {

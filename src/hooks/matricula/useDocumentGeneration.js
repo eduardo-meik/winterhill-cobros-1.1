@@ -19,6 +19,7 @@ import {
   renderPrestacionWithAnnex,
   renderSingleDocument,
   createPrestacionDocument,
+  mergeHtmlDocuments,
 } from '../../services/matricula';
 import { generatePDFFromHTML, downloadPDFBlob } from '../../services/pdfGenerator';
 import { sendEmailViaFunction, blobToBase64 } from '../../services/email';
@@ -325,7 +326,7 @@ export function useDocumentGeneration({
         if (!prioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
         if (!prioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
         if (parts.length === 0 && previewParts.contractHtml) parts.push(previewParts.contractHtml);
-        if (parts.length > 0) htmlForDownload = parts.join('<div style="page-break-after: always;"></div>');
+        if (parts.length > 0) htmlForDownload = parts.length === 1 ? parts[0] : mergeHtmlDocuments(parts);
       }
 
       const pdfBlob = await generatePDFFromHTML({

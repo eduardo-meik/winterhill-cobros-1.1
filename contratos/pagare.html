@@ -50,19 +50,23 @@
     .has-total-pages .page-number::after { content: "Página " counter(page) " de " counter(pages); }
 
     .page {
-      width: 210mm;
-      min-height: 297mm;
-      padding: 0 12mm;
+      width: 100%;
       box-sizing: border-box;
     }
 
     @media screen {
       .print-header, .print-footer { display: none; }
-      .page { padding: 12mm 12mm 16mm; }
+      .page {
+        width: 100%;
+        max-width: 210mm;
+        margin: 0 auto;
+        padding: 12mm 12mm 16mm;
+      }
     }
 
     @media print {
       body { counter-reset: page; }
+      .page { width: 100%; min-height: 0; padding: 0; }
     }
 
     h1 {
@@ -146,6 +150,7 @@
       padding: 10mm;
       min-height: 240mm;
       position: relative;
+      box-sizing: border-box;
     }
     .folio-box {
       position: absolute;
