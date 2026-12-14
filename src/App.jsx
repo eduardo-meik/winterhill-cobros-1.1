@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AuthProvider } from './contexts/AuthContext';
 import { GuardianProvider } from './contexts/GuardianContext';
 import { AcademicYearProvider } from './contexts/AcademicYearContext';
@@ -164,6 +165,7 @@ export default function App() {
         </Routes>
         <Toaster position="top-right" />
         <Analytics />
+        <SpeedInsights />
       </AuthProvider>
       </QueryClientProvider>
     </BrowserRouter>

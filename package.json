@@ -21,6 +21,7 @@
     "@supabase/supabase-js": "^2.39.3",
     "@tanstack/react-query": "^5.90.21",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/speed-insights": "^2.1.1",
     "clsx": "^2.1.0",
     "date-fns": "^3.3.1",
     "exceljs": "^4.4.0",
