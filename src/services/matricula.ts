@@ -1150,9 +1150,13 @@ export function mergeHtmlDocuments(documents: string[]): string {
   const doctype = first.doctype || '<!doctype html>';
   const htmlTag = first.htmlTag || '<html>';
   const bodyTag = first.bodyTag || '<body>';
-  const pageBreakStyle = '<style>.page-break { height: 0; break-after: page; page-break-after: always; }</style>';
+  const pageBreakStyle = '<style>.page-break { break-before: page; page-break-before: always; }</style>';
   const mergedHead = [...parts.map(p => p.head.trim()).filter(Boolean), pageBreakStyle].join('\n');
-  const mergedBody = parts.map(p => p.body.trim()).filter(Boolean).join('\n<div class="page-break"></div>\n');
+  const mergedBody = parts
+    .map(p => p.body.trim())
+    .filter(Boolean)
+    .map((body, index) => (index === 0 ? body : `<section class="page-break">\n${body}\n</section>`))
+    .join('\n');
 
   return `${doctype}\n${htmlTag}\n<head>\n${mergedHead}\n</head>\n${bodyTag}\n${mergedBody}\n</body>\n</html>`;
 }

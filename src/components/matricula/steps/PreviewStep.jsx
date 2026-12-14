@@ -159,7 +159,13 @@ export function PreviewStep({
                   <Button variant="default" onClick={handleDownloadPDF} disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white">
                     📥 Descargar Todo (Bundle)
                   </Button>
-                  <Button variant="outline" onClick={handlePrint} disabled={loading}>🖨️ Imprimir</Button>
+                  <Button variant="outline" onClick={() => handlePrint('contract')} disabled={loading}>🖨️ Imprimir Contrato</Button>
+                  {previewParts.pagareHtml && !prioritario && (
+                    <Button variant="outline" onClick={() => handlePrint('pagare')} disabled={loading}>🖨️ Imprimir Pagaré</Button>
+                  )}
+                  <Button variant="outline" onClick={() => handlePrint('all')} disabled={loading}>
+                    🖨️ Imprimir {previewParts.pagareHtml && !prioritario ? 'Ambos' : 'Todo'}
+                  </Button>
                   <Button variant="outline" onClick={handleSendPagareEmail} disabled={loading || sendingPagare || !guardian?.email} title={!guardian?.email ? 'Apoderado sin email' : ''}>
                     {sendingPagare ? 'Enviando…' : 'Enviar por correo'}
                   </Button>

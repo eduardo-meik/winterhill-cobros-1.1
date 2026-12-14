@@ -203,8 +203,8 @@ describe('Contrato de Prestación + anexos', () => {
 
     expect(merged.match(/<html[\s>]/gi)).toHaveLength(1);
     expect(merged.match(/<head[\s>]/gi)).toHaveLength(1);
-    expect(merged).toContain('<div class="page-break"></div>');
-    expect(merged).toContain('page-break-after: always');
+    expect(merged).toContain('<section class="page-break">');
+    expect(merged).toContain('break-before: page');
     expect(merged.indexOf('Contrato de Prestación de Servicios Educacionales')).toBeLessThan(
       merged.indexOf('Anexo - Pagaré')
     );

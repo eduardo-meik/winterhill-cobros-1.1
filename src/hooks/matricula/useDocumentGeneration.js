@@ -351,17 +351,35 @@ export function useDocumentGeneration({
 
   // ---------- PRINT ----------
 
-  const handlePrint = useCallback(async () => {
+  const handlePrint = useCallback(async (mode = 'all') => {
     if (!previewHtml) {
       toast.error('Debe generar el contrato primero usando el botón "Generar Vista Previa" antes de poder imprimirlo.');
       return;
     }
     try {
+      let htmlToPrint = previewHtml;
+      if (mode === 'contract') {
+        htmlToPrint = previewParts?.contractHtml || previewHtml;
+      } else if (mode === 'pagare') {
+        if (!previewParts?.pagareHtml) {
+          toast.error('No hay pagaré disponible para imprimir.');
+          return;
+        }
+        htmlToPrint = previewParts.pagareHtml;
+      } else if (previewParts) {
+        const parts = [];
+        if (!previewParts.excluded?.contract && previewParts.contractHtml) parts.push(previewParts.contractHtml);
+        if (!prioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
+        if (!prioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
+        if (parts.length === 1) htmlToPrint = parts[0];
+        else if (parts.length > 1) htmlToPrint = mergeHtmlDocuments(parts);
+      }
+
       const printWindow = window.open('', '_blank');
       if (!printWindow) { toast.error('No se pudo abrir la ventana de impresión'); return; }
       printWindow.document.open();
       printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8" /></head><body>`);
-      printWindow.document.write(previewHtml);
+      printWindow.document.write(htmlToPrint);
       printWindow.document.write('</body></html>');
       printWindow.document.close();
       printWindow.focus();
@@ -370,7 +388,7 @@ export function useDocumentGeneration({
       console.error('Print error:', err?.message || err);
       toast.error('Error al abrir la ventana de impresión. Verifique que su navegador permita ventanas emergentes.');
     }
-  }, [previewHtml]);
+  }, [previewHtml, previewParts, prioritario]);
 
   // ---------- INDIVIDUAL PDF DOWNLOAD ----------
 

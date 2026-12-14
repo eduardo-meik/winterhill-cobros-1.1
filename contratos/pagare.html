@@ -128,17 +128,18 @@
       page-break-inside: avoid;
     }
 
-    .signatures {
+    .pagare-signatures {
       display: grid;
       grid-template-columns: 1fr;
       gap: 12px;
-      margin-top: 12px;
+      margin-top: 64px;
       break-inside: avoid;
     }
 
     .sigbox {
       border-top: 0.75px solid var(--border);
-      padding-top: 4px;
+      padding-top: 6px;
+      min-height: 24mm;
       font-size: 11px;
     }
 
@@ -217,7 +218,7 @@
 
       <p class="clause"><strong>Domicilio y jurisdicción.</strong> Las partes fijan su domicilio en Viña del Mar y se someten a los Tribunales Ordinarios de Justicia.</p>
 
-      <div class="signatures">
+      <div class="pagare-signatures">
         <div class="sigbox">
           <div><strong>{{guardian_full_name}}</strong></div>
           <div>RUT: {{guardian_run}}</div>
