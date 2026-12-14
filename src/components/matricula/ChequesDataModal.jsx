@@ -14,7 +14,10 @@ import { Card, CardContent, CardHeader } from '../ui/Card';
  * - diaVencimiento?: number (día del mes para generar vencimientos desde marzo)
  * - year?: number (año académico de la matrícula)
  */
-export function ChequesDataModal({ isOpen, onClose, onSave, initialData = [], cantidadCuotas = 1, montoCuota = 0, diaVencimiento, year }) {
+// Stable reference: a fresh [] default would retrigger the sync effect on every render
+const EMPTY_CHEQUES = [];
+
+export function ChequesDataModal({ isOpen, onClose, onSave, initialData = EMPTY_CHEQUES, cantidadCuotas = 1, montoCuota = 0, diaVencimiento, year }) {
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const montoCuotaBase = useMemo(
     () => Math.max(0, Number(montoCuota) || 0),
@@ -108,12 +111,22 @@ export function ChequesDataModal({ isOpen, onClose, onSave, initialData = [], ca
 
   const handleAutoFill = () => {
     setRows((prev) => {
-      const N = prev.length;
       const baseDay = Number(diaVencimiento) && Number(diaVencimiento) > 0 ? Math.min(28, Number(diaVencimiento)) : null;
       const baseYear = Number(year) || new Date().getFullYear();
 
       // Buscar primer banco no vacío para usarlo como default
       const firstBanco = prev.find(r => r.banco && r.banco.trim())?.banco || '';
+
+      // Serie correlativa: se toma la primera serie ingresada y se incrementa desde ahí
+      const anchorIdx = prev.findIndex(r => r.numero_serie && r.numero_serie.trim());
+      const serieMatch = anchorIdx >= 0 ? prev[anchorIdx].numero_serie.trim().match(/^(.*?)(\d+)$/) : null;
+      const serieBase = serieMatch
+        ? { prefix: serieMatch[1], start: Number(serieMatch[2]), pad: serieMatch[2].length }
+        : null;
+
+      const montoBase = montoCuotaBase > 0
+        ? montoCuotaBase
+        : Number(prev.find(r => Number(r.monto) > 0)?.monto) || 0;
 
       const buildDate = (monthOffset) => {
         if (!baseDay) return today;
@@ -124,9 +137,12 @@ export function ChequesDataModal({ isOpen, onClose, onSave, initialData = [], ca
 
       return prev.map((r, idx) => ({
         ...r,
-        monto: montoCuotaBase,
+        monto: montoBase,
         fecha_emision: buildDate(idx),
         banco: firstBanco || r.banco || '',
+        ...(serieBase && {
+          numero_serie: `${serieBase.prefix}${String(serieBase.start + idx - anchorIdx).padStart(serieBase.pad, '0')}`,
+        }),
       }));
     });
   };
@@ -164,6 +180,7 @@ export function ChequesDataModal({ isOpen, onClose, onSave, initialData = [], ca
             Definiste {cantidadCuotas} cuotas. Completa los datos de cada cheque.
             Usa “Autocompletar” para rellenar automáticamente el monto de cada cheque con el monto por cuota total
             (sumando todos los estudiantes y aplicando descuentos) y las fechas de emisión mensuales desde marzo según el día de vencimiento definido.
+            Si ingresas el número de serie del primer cheque, se completarán los siguientes de forma correlativa.
           </p>
         </CardHeader>
         <CardContent>
