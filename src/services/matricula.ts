@@ -43,6 +43,7 @@ export interface StudentRecord {
   grade?: string;
   nivel?: string;
   date_of_birth?: string;
+  prioritario?: boolean; // alumno prioritario Ley SEP (exento de matrícula y colegiatura)
 }
 
 export interface PaymentMethodFlags {
@@ -952,7 +953,13 @@ export function buildPrestacionPayload(opts: {
     condiciones?: string;
   } | null;
 }): PrestacionPayload {
-  const { guardian, year, students, economic, paymentPlan, paymentMethod, cheques } = opts;
+  const { guardian, year, students, economic, paymentPlan, cheques } = opts;
+
+  const prioritarioStudents = students.filter(s => s.prioritario === true);
+  const hayPrioritarios = prioritarioStudents.length > 0;
+  const todosPrioritarios = students.length > 0 && prioritarioStudents.length === students.length;
+  // Con todos los alumnos prioritarios no hay pago ni medio de pago que marcar.
+  const paymentMethod = todosPrioritarios ? undefined : opts.paymentMethod;
 
   const now = new Date();
   const day = now.getDate();
@@ -1075,6 +1082,15 @@ export function buildPrestacionPayload(opts: {
     guardian_estado_civil: guardian.estado_civil || undefined,
     students_table: studentsTable,
     students_list: studentsList,
+    todosPrioritarios,
+    // Familia mixta: bullet con los alumnos prioritarios (exentos) dentro de la cláusula Séptimo.
+    nota_prioritarios: hayPrioritarios && !todosPrioritarios
+      ? `<li>Los siguientes estudiantes tienen la calidad de <strong>alumno prioritario</strong> conforme a la Ley SEP y se encuentran <strong>exentos del pago de matrícula y de colegiatura</strong> para el año ${escapeHtml(String(year))}: ${
+          prioritarioStudents
+            .map(s => `${escapeHtml(s.whole_name || s.first_name || '')} (RUT ${escapeHtml(s.run || '')})`)
+            .join(', ')
+        }. Respecto de ellos no se exige pago alguno ni garantía por concepto de arancel.</li>`
+      : '',
     monto_matricula: formatCurrency(effective.monto_matricula),
   colegiatura_anual: formatCurrency(colegAnual),
   colegiatura_anual_texto: `${numberToWordsEs(colegAnual)} pesos`,
@@ -1433,11 +1449,18 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
     condiciones: meta?.descuento_condiciones || ''
   } : null;
 
+  // Condición de prioritario por alumno (vive en meta.per_student_economic)
+  const perStudentEcon = meta?.per_student_economic || {};
+  const studentsForDocs = students.map((s) => {
+    const econ = perStudentEcon?.[s.id];
+    return { ...s, prioritario: econ ? econ.prioritario === true : prioritario };
+  });
+
   // Build base payload
   const prestacionPayload = buildPrestacionPayload({
     guardian,
     year: enrollment.year,
-    students,
+    students: studentsForDocs,
     economic: prioritario ? undefined : economic, // if prioritario we can still pass economic but optionally omit
     paymentPlan: (meta?.payment_plan || null) as any,
     paymentMethod: prioritario ? undefined : paymentMethod,
@@ -1755,9 +1778,15 @@ export async function saveChequesForEnrollment(params: {
 
 // 7. Render template with placeholders {{key}}
 export function renderTemplate(raw: string, payload: Record<string, any>): string {
-  const htmlFragments = ['students_table', 'students_list', 'cheques_table', 'cheque_info'];
+  const htmlFragments = ['students_table', 'students_list', 'cheques_table', 'cheque_info', 'nota_prioritarios'];
+  // Bloques condicionales simples (sin anidar): {{#if clave}}...{{else}}...{{/if}}
+  const withConditionals = raw
+    .replace(/{{\s*#if\s+([a-zA-Z0-9_]+)\s*}}([\s\S]*?){{\s*else\s*}}([\s\S]*?){{\s*\/if\s*}}/g,
+      (_m, key, whenTrue, whenFalse) => (payload[key] ? whenTrue : whenFalse))
+    .replace(/{{\s*#if\s+([a-zA-Z0-9_]+)\s*}}([\s\S]*?){{\s*\/if\s*}}/g,
+      (_m, key, whenTrue) => (payload[key] ? whenTrue : ''));
   // Support keys with optional question mark suffix (e.g., guardian_comuna?)
-  return raw.replace(/{{\s*([a-zA-Z0-9_?]+)\s*}}/g, (_m, key) => {
+  return withConditionals.replace(/{{\s*([a-zA-Z0-9_?]+)\s*}}/g, (_m, key) => {
     const v = payload[key];
     if (v === undefined || v === null) return `{{${key}}}`; // leave marker if missing
     return htmlFragments.includes(key) ? String(v) : escapeHtml(v);

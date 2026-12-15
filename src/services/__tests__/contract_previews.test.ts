@@ -213,6 +213,67 @@ describe('Contrato de Prestación + anexos', () => {
     expect(pagareTemplate).toMatch(/@media print\s*\{[\s\S]*?\.page\s*\{[^}]*width:\s*100%/);
   });
 
+  it('alumno prioritario: el contrato declara la exención y no deja montos en blanco', () => {
+    const payload = buildPrestacionPayload({
+      guardian,
+      year: 2027,
+      students: [{ ...students[0], prioritario: true }],
+      economic: { monto_matricula: 0, colegiatura_anual: 0, cantidad_cuotas: 0, monto_cuota: 0, dia_vencimiento: 5 },
+      paymentMethod: { transferencia: true },
+    });
+
+    const html = renderSingleDocument(payload, 'contract');
+
+    expect(html).toContain('alumno prioritario');
+    expect(html).toContain('Ley SEP');
+    expect(html).toContain('exentos del pago de matrícula y de colegiatura');
+    expect(html).toContain('Anexo Prioritario / Ley SEP, que forma parte integrante de este contrato');
+    expect(html).toContain('No se exige garantía de pago');
+    expect(html).not.toContain('_______________');
+    expect(html).not.toContain('$0');
+    expect(html).not.toContain('Forma de pago seleccionada');
+    expect(html).not.toContain('transferencia electrónica comprometida');
+    expect(html).not.toContain('{{');
+  });
+
+  it('familia mixta: nombra solo al alumno prioritario y mantiene los montos de los demás', () => {
+    const payload = buildPrestacionPayload({
+      guardian,
+      year: 2027,
+      students: [{ ...students[0], prioritario: true }, { ...students[1], prioritario: false }],
+      economic,
+      paymentMethod: { transferencia: true },
+    });
+
+    const html = renderSingleDocument(payload, 'contract');
+
+    expect(html).toContain('exentos del pago de matrícula y de colegiatura');
+    expect(html).toContain('Alumno Uno (RUT 11.111.111-1)');
+    expect(html).not.toContain('Alumno Dos (RUT 22.222.222-2)');
+    expect(html).toContain('Por concepto de <strong>matrícula</strong>, al contado: $');
+    expect(html).toContain('Forma de pago seleccionada');
+    expect(html).toContain('El cumplimiento de las obligaciones financieras será garantizado');
+    expect(html).not.toContain('_______________');
+  });
+
+  it('contrato sin prioritarios conserva la cláusula de pago sin mencionar exención', () => {
+    const payload = buildPrestacionPayload({
+      guardian,
+      year: 2027,
+      students,
+      economic,
+      paymentMethod: { transferencia: true },
+    });
+
+    const html = renderSingleDocument(payload, 'contract');
+
+    expect(html).toContain('Por concepto de <strong>matrícula</strong>, al contado: $');
+    expect(html).not.toContain('exentos del pago');
+    expect(html).not.toContain('No se exige garantía de pago');
+    expect(html).not.toContain('_______________');
+    expect(html).not.toContain('{{');
+  });
+
   it('genera el anexo prioritario como documento individual', () => {
     const payload = buildPrestacionPayload({
       guardian,

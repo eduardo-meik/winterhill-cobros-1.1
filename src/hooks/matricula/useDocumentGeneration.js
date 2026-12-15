@@ -170,7 +170,7 @@ export function useDocumentGeneration({
           curso_nombre = curso.nom_curso || `${curso.nivel ?? ''}${curso.letra_curso ? ` ${curso.letra_curso}` : ''}`.trim() || 'Sin nombre';
         }
       }
-      return { ...s, curso_nombre };
+      return { ...s, curso_nombre, prioritario: econ?.prioritario === true };
     });
   }, [students, studentEconomicMap, availableYearCourses]);
 
@@ -178,7 +178,8 @@ export function useDocumentGeneration({
     const descuentoMetaPorcentaje = Number(descuentoInfo.porcentaje_descuento) || 0;
     return students.map(s => {
       const econ = studentEconomicMap?.[s.id] || {};
-      const colegAnual = Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
+      // Un alumno prioritario no aporta montos al contrato (exento de matrícula y colegiatura).
+      const colegAnual = econ.prioritario === true ? 0 : Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
       const porcentajeDescAlumno = typeof econ.porcentaje_descuento === 'number' ? econ.porcentaje_descuento : descuentoMetaPorcentaje;
       const montoTotalDescAlumno = colegAnual > 0 && porcentajeDescAlumno > 0 ? Math.round(colegAnual * (porcentajeDescAlumno / 100)) : 0;
       const montoNetoAnualAlumno = Math.max(0, colegAnual - montoTotalDescAlumno);
@@ -413,7 +414,7 @@ export function useDocumentGeneration({
       const descuentoMetaPorcentaje = Number(meta.porcentaje_descuento ?? descuentoInfo.porcentaje_descuento) || 0;
       const perStudentEconomic = students.map(s => {
         const econ = studentEconomicMap?.[s.id] || {};
-        const colegAnual = Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
+        const colegAnual = econ.prioritario === true ? 0 : Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
         const porcentajeDescAlumno = typeof econ.porcentaje_descuento === 'number' ? econ.porcentaje_descuento : descuentoMetaPorcentaje;
         const montoTotalDescAlumno = colegAnual > 0 && porcentajeDescAlumno > 0 ? Math.round(colegAnual * (porcentajeDescAlumno / 100)) : 0;
         return { student_id: s.id, colegiatura_anual: colegAnual, porcentaje_descuento: porcentajeDescAlumno, monto_total_descuento: montoTotalDescAlumno, monto_neto_anual: Math.max(0, colegAnual - montoTotalDescAlumno) };

@@ -221,8 +221,12 @@
 
       <p class="clause"><strong>Sexto.</strong> Serán obligaciones de EL/LA ALUMNO/A: cumplir con el Manual de Convivencia Escolar, asistir puntual y regularmente, y respetar las normas de evaluación vigentes.</p>
 
+      {{#if todosPrioritarios}}
+      <p class="clause"><strong>Séptimo.</strong> Los estudiantes individualizados en este contrato tienen la calidad de <strong>alumno prioritario</strong> conforme a la Ley SEP y se encuentran <strong>exentos del pago de matrícula y de colegiatura</strong> para el año {{year}}. En consecuencia, no se exige pago alguno ni garantía por concepto de arancel durante dicho año, sin perjuicio de lo dispuesto en la cláusula Octavo y en el Anexo Prioritario / Ley SEP, que forma parte integrante de este contrato.</p>
+      {{else}}
       <p class="clause"><strong>Séptimo.</strong> EL/LA APODERADO/A se obliga a pagar a LA CORPORACIÓN, por los servicios educacionales, los siguientes valores:</p>
       <ul>
+        {{nota_prioritarios}}
         <li>Por concepto de <strong>matrícula</strong>, al contado: ${{monto_matricula}}.</li>
         <li>Por concepto de <strong>colegiatura anual total</strong> correspondiente al/los estudiante(s) individualizado(s) en este contrato: ${{monto_neto_anual}} (monto con descuento aplicado sobre la(s) colegiatura(s) anual(es) base indicada(s), cuyo valor de referencia total es ${{colegiatura_anual}}), dividido en {{cantidad_cuotas}} cuotas mensuales de ${{monto_cuota_neta}} cada una, con vencimiento el día {{dia_vencimiento}} de cada mes.</li>
       </ul>
@@ -230,6 +234,7 @@
       <p>Forma de pago seleccionada (marcar):</p>
       <div class="checkbox-list">{{formas_pago_lista}}</div>
       {{cheques_table}}
+      {{/if}}
 
       <p class="clause"><strong>Octavo.</strong> En caso que el/la estudiante(s) tenga la calidad de "alumno prioritario" durante el año {{year}}, su apoderado/a igualmente deberá suscribir este contrato, comprometiéndose a documentar el arancel si eventualmente pierde dicha calidad para el año siguiente.</p>
 
@@ -237,7 +242,11 @@
 
       <p class="clause"><strong>Décimo.</strong> Este contrato rige desde su suscripción hasta el término del año lectivo correspondiente, pudiendo renovarse por acuerdo expreso de las partes mediante la suscripción de un nuevo contrato.</p>
 
+      {{#if todosPrioritarios}}
+      <p class="clause"><strong>Undécimo.</strong> No se exige garantía de pago por la exención señalada en la cláusula Séptimo.</p>
+      {{else}}
       <p class="clause"><strong>Undécimo.</strong> El cumplimiento de las obligaciones financieras será garantizado mediante {{formas_pago_resumen}}.</p>
+      {{/if}}
 
       <p class="clause"><strong>Duodécimo.</strong> LA CORPORACIÓN queda facultada para endosar o transferir los créditos constituidos por los documentos de pago, y para disponer su protesto en caso de falta de pago oportuno. El/la apoderado/a autoriza la comunicación a registros de morosidades en caso de incumplimiento.</p>
 
