@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { adminUpsertGuardianIntake, adminSubmitGuardianIntake } from '../../services/guardianIntake';
-import { isRutFormatValid, formatRut } from '../../utils/rut';
+import { formatRut, validateRun } from '../../utils/rut';
 
 // Default values for a new guardian
 const initialDefaultValues = {
@@ -306,7 +306,7 @@ export function GuardianFormModal({ isOpen, onClose, onSuccess, guardian = null 
                       {(() => {
                         const { onChange, ...rest } = register('run', { 
                           required: !guardian ? 'Este campo es requerido' : false,
-                          validate: !guardian ? (value) => isRutFormatValid(value) || 'Formato de RUT inválido' : undefined
+                          validate: !guardian ? (value) => validateRun(value).valid || 'RUT inválido: revisa el dígito verificador' : undefined
                         });
                         return (
                           <input

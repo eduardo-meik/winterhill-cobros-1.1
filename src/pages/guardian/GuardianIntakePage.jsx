@@ -11,7 +11,7 @@ import {
   adminFetchGuardianIntake
 } from '../../services/guardianIntake';
 import { ensureStudentFromIntake, fetchCourseCatalogLite } from '../../services/matricula';
-import { normalizeRun, formatRunDisplay, isRutFormatValid } from '../../utils/rut';
+import { normalizeRun, formatRunDisplay, isRutFormatValid, validateRun } from '../../utils/rut';
 import { useGuardianData } from '../../contexts/GuardianContext';
 import { fetchGuardianBootstrapForStaff } from '../../services/guardianBootstrap';
 import { isStaffProfile } from '../../constants/roles';
@@ -82,8 +82,9 @@ const NUMERIC_STRING_FIELDS = ['scholarship_percentage'];
 const STAFF_DATE_FIELDS = ['student_birth_date', 'student_enrollment_date', 'student_withdrawal_date'];
 const AUTO_STUDENT_REASON_MESSAGES = {
   missing_fields: 'Faltan nombres, RUN, curso o fecha de nacimiento para crear el alumno automáticamente.',
-  invalid_run: 'El RUN del estudiante es inválido; crea el alumno manualmente en Matrícula.',
+  invalid_run: 'El RUN del estudiante es inválido (revisa el dígito verificador); corrige la encuesta o crea el alumno manualmente en Matrícula.',
   course_not_found: 'No se pudo identificar el curso ingresado. Verifica el catálogo de cursos antes de continuar.',
+  course_wrong_year: 'El curso elegido no es del año de matrícula vigente. Elige el curso en la encuesta y vuelve a intentarlo.',
   missing_owner: 'No fue posible asignar un propietario al alumno. Crea el registro manualmente.',
   link_failed: 'El alumno existe pero no se pudo vincular con este apoderado. Revisa el módulo de alumnos.',
   error: 'No se pudo crear el alumno automáticamente. Inténtalo nuevamente en el módulo de alumnos.'
@@ -213,7 +214,11 @@ export const GuardianIntakePage = () => {
       try {
         const catalog = await fetchCourseCatalogLite();
         if (!ignore) {
-          setCourses(Array.isArray(catalog) ? catalog : []);
+          const list = Array.isArray(catalog) ? catalog : [];
+          // Solo los cursos del año de matrícula vigente (el mayor del catálogo):
+          // los nombres se repiten en 2024, 2025, 2026 y 2027.
+          const latestYear = list.reduce((max, c) => Math.max(max, Number(c.year_academico) || 0), 0);
+          setCourses(latestYear > 0 ? list.filter(c => Number(c.year_academico) === latestYear) : list);
         }
       } catch (e) {
         if (!ignore) {
@@ -478,20 +483,26 @@ export const GuardianIntakePage = () => {
     });
     if (form.guardian_rut) {
       if (!isRutFormatValid(form.guardian_rut)) newErrors.guardian_rut = 'Formato de RUT inválido';
+      else if (!validateRun(form.guardian_rut).valid) newErrors.guardian_rut = 'RUT inválido: el dígito verificador no coincide';
     }
     if (form.student_run) {
       if (!isRutFormatValid(form.student_run)) newErrors.student_run = 'Formato de RUN inválido';
+      else if (!validateRun(form.student_run).valid) newErrors.student_run = 'RUN inválido: el dígito verificador no coincide';
+    }
+    if (form.student_course_id && !coursesLoading && courses.length > 0
+        && !courses.some(c => c.id === form.student_course_id)) {
+      newErrors.student_course_id = 'El curso guardado es de otro año: elige el curso de la lista';
     }
     setErrors(newErrors);
-  }, [form]);
+  }, [form, courses, coursesLoading]);
 
   const missingRequired = Object.keys(errors).filter(k => errors[k] === 'Requerido');
 
-  const canSubmit = missingRequired.length === 0 && status !== 'submitted';
+  const canSubmit = Object.keys(errors).length === 0 && status !== 'submitted';
 
   const doSubmit = async () => {
     if (!canSubmit) {
-      toast.error('Completa los campos obligatorios');
+      toast.error('Completa los campos obligatorios y corrige los datos marcados en rojo');
       return;
     }
     setSubmitting(true);
@@ -653,15 +664,15 @@ export const GuardianIntakePage = () => {
           >
             <option value="">Seleccione...</option>
             {form.student_course_id && !courses.find((course) => course.id === form.student_course_id) && (
-              <option value={form.student_course_id}>{form.student_course || 'Curso seleccionado'}</option>
+              <option value={form.student_course_id}>⚠ {form.student_course || 'Curso guardado'} (curso de otro año: elige uno de la lista)</option>
             )}
             {courses.map((course) => (
               <option key={course.id} value={course.id}>
-                {course.nom_curso || 'Sin nombre'}
+                {course.nom_curso || 'Sin nombre'}{course.year_academico ? ` (${course.year_academico})` : ''}
               </option>
             ))}
           </select>
-          {errors.student_course_id && <p className="mt-1 text-sm text-red-600 dark:text-red-400">Requerido</p>}
+          {errors.student_course_id && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.student_course_id}</p>}
         </Field>
         <Field label="Fecha Nacimiento" required><input type="date" value={form.student_birth_date || ''} onChange={e=>updateField('student_birth_date', e.target.value)} className="input" /></Field>
         <Field label="Nacionalidad"><input value={form.student_nationality} onChange={e=>updateField('student_nationality', e.target.value)} className="input" /></Field>

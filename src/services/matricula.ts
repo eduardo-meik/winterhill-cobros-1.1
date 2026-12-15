@@ -2290,6 +2290,7 @@ export type CourseLite = {
   nom_curso: string | null;
   nivel: string | null;
   letra_curso: string | null;
+  year_academico?: number | null;
 };
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2313,9 +2314,12 @@ async function getCourseCatalog(): Promise<CourseLite[]> {
   if (_courseCatalogPromise) return _courseCatalogPromise;
   _courseCatalogPromise = (async () => {
     try {
+      // Más reciente primero: los nombres se repiten cada año ("1° BASICO A" x4)
+      // y la matrícula vigente es siempre el año mayor del catálogo.
       const { data, error } = await supabase
         .from('cursos')
-        .select('id, nom_curso, nivel, letra_curso')
+        .select('id, nom_curso, nivel, letra_curso, year_academico')
+        .order('year_academico', { ascending: false })
         .order('nom_curso', { ascending: true });
       if (error) throw error;
       _courseCatalog = data || [];
@@ -2365,7 +2369,7 @@ async function resolveCourseFromInput(raw: string | null | undefined): Promise<{
   if (UUID_REGEX.test(value)) {
     const { data, error } = await supabase
       .from('cursos')
-      .select('id, nom_curso, nivel, letra_curso')
+      .select('id, nom_curso, nivel, letra_curso, year_academico')
       .eq('id', value)
       .maybeSingle();
     if (!error && data) {
@@ -2419,6 +2423,7 @@ export interface AutoCreateStudentFromIntakeResult {
     | 'missing_fields'
     | 'invalid_run'
     | 'course_not_found'
+    | 'course_wrong_year'
     | 'missing_owner'
     | 'link_failed'
     | 'error';
@@ -2461,11 +2466,11 @@ export async function ensureStudentFromIntake(
     }
 
     const normalizedRun = normalizeRun(runRaw);
-    if (!isRutFormatValid(normalizedRun)) {
+    const runInfo = validateRun(normalizedRun);
+    if (!isRutFormatValid(normalizedRun) || !runInfo.valid) {
       return { ...base, reason: 'invalid_run' };
     }
 
-    const runInfo = validateRun(normalizedRun);
     const runBody = runInfo.body ?? normalizedRun.slice(0, -1);
     const dvInput = runInfo.dv ?? normalizedRun.slice(-1);
     const formattedRun = formatRunDisplay(normalizedRun);
@@ -2508,6 +2513,14 @@ export async function ensureStudentFromIntake(
     }
     if (!courseResolution.courseId) {
       return { ...base, reason: 'course_not_found' };
+    }
+    // El curso debe ser del año de matrícula vigente (el mayor del catálogo): el
+    // selector de la encuesta muestra etiquetas repetidas de varios años.
+    const catalog = await getCourseCatalog();
+    const latestYear = catalog.reduce((max, c) => Math.max(max, Number(c.year_academico) || 0), 0);
+    const catalogCourse = catalog.find(c => c.id === courseResolution.courseId);
+    if (latestYear > 0 && Number(catalogCourse?.year_academico) !== latestYear) {
+      return { ...base, reason: 'course_wrong_year' };
     }
 
     const ownerId = options.guardianOwnerId || options.staffUserId || null;

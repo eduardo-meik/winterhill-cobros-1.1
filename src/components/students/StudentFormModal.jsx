@@ -6,7 +6,7 @@ import { supabase } from '../../services/supabase';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import { GuardianMultiSelect } from './GuardianMultiSelect';
-import { isRutFormatValid, formatRut } from '../../utils/rut';
+import { formatRut, validateRun } from '../../utils/rut';
 import { getStudentStatusOptions, normalizeRepiteValue } from '../../utils/studentStatus';
 import { useCursosQuery } from '../../hooks/queries/useCursosQuery';
 import { useQueryClient } from '@tanstack/react-query';
@@ -396,7 +396,7 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess, c
                   {(() => {
                     const { onChange, ...rest } = register('run', { 
                       required: !student ? 'Este campo es requerido' : false,
-                      validate: !student ? (value) => isRutFormatValid(value) || 'Formato de RUN inválido' : undefined
+                      validate: !student ? (value) => validateRun(value).valid || 'RUN inválido: revisa el dígito verificador' : undefined
                     });
                     return (
                       <input
