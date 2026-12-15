@@ -53,7 +53,7 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
         rows.push(...data);
         if (rows.length === total) break;
         if (data.length === 0 || rows.length > total) {
-          throw new Error('La carga de apoderados estÃ¡ incompleta');
+          throw new Error('La carga de apoderados está incompleta');
         }
         start += data.length;
       }
@@ -94,6 +94,10 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
     onChange(newSelectedGuardiansInfo);
   };
 
+  const missingRoleGuardians = selectedGuardiansInfo
+    .filter(sg => !String(sg.guardian_role || '').trim())
+    .map(sg => allGuardians.find(g => g.id === sg.guardian_id) || { id: sg.guardian_id });
+
   return (
     <div className="space-y-2">
       <input
@@ -129,8 +133,8 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
                     </p>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       RUT: {guardian.run}
-                      {guardian.relationship_type ? ` â€¢ RelaciÃ³n: ${guardian.relationship_type}` : ''}
-                      {guardian.tipo_apoderado ? ` â€¢ Tipo General: ${guardian.tipo_apoderado}` : ''}
+                      {guardian.relationship_type ? ` • Relación: ${guardian.relationship_type}` : ''}
+                      {guardian.tipo_apoderado ? ` • Tipo General: ${guardian.tipo_apoderado}` : ''}
                     </p>
                   </div>
                 </div>
@@ -146,11 +150,16 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
                       className="w-full sm:w-auto px-3 py-1.5 text-xs rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-bg focus:ring-1 focus:ring-primary focus:border-primary shadow-sm"
                     >
                       <option value="">-- Seleccionar Rol --</option>
-                      <option value="ECONOMICO">EconÃ³mico</option>
-                      <option value="PEDAGOGICO">PedagÃ³gico</option>
-                      <option value="AMBOS">Ambos (EconÃ³mico y PedagÃ³gico)</option>
+                      <option value="ECONOMICO">Económico</option>
+                      <option value="PEDAGOGICO">Pedagógico</option>
+                      <option value="AMBOS">Ambos (Económico y Pedagógico)</option>
                       <option value="OTRO">Otro</option>
                     </select>
+                    {!String(currentSelection.guardian_role || '').trim() && (
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                        Debes seleccionar un rol para este apoderado.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -158,6 +167,17 @@ export function GuardianMultiSelect({ selectedGuardiansInfo = [], onChange, erro
           })
         )}
       </div>
+      {missingRoleGuardians.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200"
+        >
+          Falta definir el rol de {missingRoleGuardians.length === 1 ? 'este apoderado' : 'estos apoderados'}:
+          {' '}
+          <strong>{missingRoleGuardians.map(g => `${g.first_name || ''} ${g.last_name || ''}`.trim() || g.run || 'Apoderado').join(', ')}</strong>.
+          {' '}Selecciona un rol en «Rol para este estudiante» antes de guardar.
+        </div>
+      )}
       {error && (
         <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
       )}

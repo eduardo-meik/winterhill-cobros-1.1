@@ -125,6 +125,11 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess, c
 
 
   const onSubmit = async (formData) => { // Renamed data to formData for clarity
+    const missingRole = selectedGuardiansInfo.some(sg => !String(sg.guardian_role || '').trim());
+    if (missingRole) {
+      toast.error('Falta definir el rol de un apoderado asociado. Selecciona un rol en «Rol para este estudiante» y vuelve a guardar.');
+      return;
+    }
     try {
       // Verificar si ya existe un estudiante con este RUN (solo para nuevos estudiantes)
       if (!student) { // Solo verificar para nuevos estudiantes, no para actualizaciones
