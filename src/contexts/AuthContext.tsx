@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { User as SupabaseUser } from '@supabase/supabase-js';
-import { supabase, signInWithGoogle, handleSupabaseError } from '../services/supabase';
+import { supabase, signInWithGoogle } from '../services/supabase';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import Logger from '../services/logger'; 
@@ -179,23 +179,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         Logger.getInstance().log(LogCode.AUTH_LOGIN_FAILED, `Error signing in for ${email}: ${error.message}`, undefined, 'signIn', { level: 'ERROR', area: 'AUTH', email, error });
-        toast.error(friendlyError(error, 'Error al iniciar sesión.'));
         throw error;
       }
       if (!data.session || !data.user) {
         Logger.getInstance().log(LogCode.AUTH_LOGIN_FAILED, `No session or user data after sign in for ${email}`, undefined, 'signIn', { level: 'ERROR', area: 'AUTH', email });
-        toast.error('Error al iniciar sesión: No se recibió la sesión.');
-        throw new Error('No session or user data after sign in');
+        throw new Error('No se recibió la sesión al iniciar sesión. Vuelva a intentarlo.');
       }
       userIdOnError = data.user.id; 
       Logger.getInstance().log(LogCode.AUTH_LOGIN_SUCCESS, `User signed in successfully: ${email}`, data.user.id, 'signIn', { level: 'INFO', area: 'AUTH', email });
       toast.success('Inicio de sesión exitoso');
     } catch (error: any) {
       setState(prev => ({ ...prev, loading: false }));
-      if (!error.message?.includes('Error signing in') && !error.message?.includes('No session or user data')) {
+      if (!error.message?.includes('No se recibió la sesión')) {
         Logger.getInstance().log(LogCode.AUTH_LOGIN_FAILED, `SignIn catch block for ${email}: ${error.message}`, userIdOnError, 'signInCatch', { level: 'ERROR', area: 'AUTH', email, error });
       }
-      toast.error(friendlyError(error, 'Error al iniciar sesión.'));
+      toast.error(friendlyError(error, 'No se pudo iniciar sesión. Verifique su correo y contraseña e intente nuevamente; si el problema persiste, contacte a la administración.'));
       throw error; 
     }
   };
@@ -213,7 +211,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       });
       if (error) {
         Logger.getInstance().log(LogCode.AUTH_SIGNUP_FAILED, `Error signing up for ${email}: ${error.message}`, undefined, 'signUp', { level: 'ERROR', area: 'AUTH', email, error });
-        toast.error(friendlyError(error, 'Error al registrar la cuenta.'));
         throw error;
       }
       userIdForLog = data.user?.id;
@@ -230,7 +227,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (!error.message?.includes('Error signing up')) {
          Logger.getInstance().log(LogCode.AUTH_SIGNUP_FAILED, `SignUp catch block for ${email}: ${error.message}`, userIdForLog, 'signUpCatch', { level: 'ERROR', area: 'AUTH', email, error });
       }
-      toast.error(friendlyError(error, 'Error al registrar la cuenta.'));
+      toast.error(friendlyError(error, 'No se pudo crear la cuenta. Verifique el correo y la contraseña (mínimo 8 caracteres, una mayúscula y un número) e intente nuevamente.'));
       throw error;
     }
   };
@@ -242,7 +239,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { error } = await supabase.auth.signOut();
       if (error) {
         Logger.getInstance().log(LogCode.AUTH_LOGOUT_FAILED, `Error signing out: ${error.message}`, userIdForLog, 'signOut', { level: 'ERROR', area: 'AUTH', error });
-        toast.error(friendlyError(error, 'Error al cerrar sesión.'));
         throw error;
       }
       Logger.getInstance().log(LogCode.AUTH_LOGOUT_SUCCESS, 'User signed out successfully', userIdForLog, 'signOut', { level: 'INFO', area: 'AUTH' });
@@ -252,13 +248,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (!error.message?.includes('Error signing out')) {
         Logger.getInstance().log(LogCode.AUTH_LOGOUT_FAILED, `SignOut catch block: ${error.message}`, userIdForLog, 'signOutCatch', { level: 'ERROR', area: 'AUTH', error });
       }
-      toast.error(friendlyError(error, 'Error al cerrar sesión.'));
+      toast.error(friendlyError(error, 'No se pudo cerrar la sesión. Recargue la página e intente nuevamente.'));
       throw error; 
     }
   }, [state.user?.id]);
 
   const resetPassword = async (email: string) => {
     setState(prev => ({ ...prev, loading: true }));
+    const fallbackMessage = 'No se pudo enviar el correo de recuperación. Verifique que el correo esté bien escrito y su conexión a internet, e intente nuevamente.';
     try {
       // supabase-js adds the project apikey (and the caller token when present),
       // which the deployed function needs because JWT verification is enabled.
@@ -266,27 +263,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         body: { email },
       });
 
-      if (error) {
-        const errorMessage = result?.error || error.message || 'Error al enviar el correo de recuperación.';
-        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${errorMessage}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, errorDetails: result?.error });
-        toast.error(errorMessage);
-        throw new Error(errorMessage);
-      }
-      if (result?.error) {
-        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${result.error}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, errorDetails: result.error });
-        toast.error(result.error);
-        throw new Error(result.error);
+      if (error || result?.error) {
+        const rawError = result?.error || error;
+        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${rawError?.message || rawError}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, errorDetails: result?.error });
+        throw rawError instanceof Error ? rawError : new Error(String(rawError || ''));
       }
       
       Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_SUCCESS, `Password reset email initiated successfully for: ${email}`, undefined, 'resetPassword', { level: 'INFO', area: 'AUTH', email });
       toast.success(result?.message || 'Si el correo existe, recibirás un enlace para restablecer tu contraseña.');
 
     } catch (error: any) { 
-      const errorMessage = error.message || 'Ocurrió un error inesperado al solicitar el restablecimiento de contraseña.';
-      if (!errorMessage.includes('Error HTTP') && !errorMessage.includes( 'Error al enviar el correo de recuperación.')) {
-        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `AuthContext resetPassword catch block for ${email}: ${errorMessage}`, undefined, 'resetPasswordCatch', { level: 'ERROR', area: 'AUTH', email, errorDetails: error.message });
-      }
-      toast.error(errorMessage);
+      Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `AuthContext resetPassword catch block for ${email}: ${error?.message || error}`, undefined, 'resetPasswordCatch', { level: 'ERROR', area: 'AUTH', email, errorDetails: error?.message });
+      toast.error(friendlyError(error, fallbackMessage));
     } finally {
       setState(prev => ({ ...prev, loading: false }));
     }
@@ -302,7 +290,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch (error: any) {
       setState(prev => ({ ...prev, loading: false }));
       Logger.getInstance().log(LogCode.AUTH_LOGIN_FAILED, `Google OAuth login failed: ${error.message}`, undefined, 'signInWithGoogleCatch', { level: 'ERROR', area: 'AUTH', provider: 'google', error });
-      handleSupabaseError(error);
       throw error;
     }
   };
@@ -314,7 +301,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
         Logger.getInstance().log(LogCode.AUTH_PASSWORD_UPDATE_FAILED, `Error updating password: ${error.message}`, userIdForLog, 'updatePassword', { level: 'ERROR', area: 'AUTH', error });
-        toast.error(friendlyError(error, 'Error al actualizar la contraseña.'));
         throw error;
       }
       Logger.getInstance().log(LogCode.AUTH_PASSWORD_UPDATE_SUCCESS, 'Password updated successfully', userIdForLog, 'updatePassword', { level: 'INFO', area: 'AUTH' });
@@ -325,7 +311,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (!errorMessage.includes('Error updating password')) {
          Logger.getInstance().log(LogCode.AUTH_PASSWORD_UPDATE_FAILED, `AuthContext updatePassword catch block: ${errorMessage}`, userIdForLog, 'updatePasswordCatch', { level: 'ERROR', area: 'AUTH', errorDetails: error.message });
       }
-      toast.error(friendlyError(error, 'Error al actualizar la contraseña.'));
+      toast.error(friendlyError(error, 'No se pudo actualizar la contraseña. Verifique que cumpla los requisitos (mínimo 8 caracteres, una mayúscula y un número) e intente nuevamente.'));
     } finally {
       setState(prev => ({ ...prev, loading: false }));
     }
@@ -380,7 +366,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 export const useAuth = () => {
   const contextValue = useContext(AuthContext);
   if (contextValue === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error('useAuth debe usarse dentro de un AuthProvider');
   }
   return contextValue;
 };

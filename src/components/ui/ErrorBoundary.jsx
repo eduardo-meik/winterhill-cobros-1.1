@@ -1,4 +1,5 @@
 import React from 'react';
+import { friendlyError } from '../../utils/friendlyError';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -29,23 +30,27 @@ export class ErrorBoundary extends React.Component {
             Algo salió mal
           </h2>
           <p className="text-sm text-gray-600 dark:text-gray-400 mb-2 max-w-md">
-            Ocurrió un error inesperado. Intenta recargar la página.
+            {friendlyError(err, 'Ocurrió un error inesperado. Recargue la página e intente nuevamente; si el problema persiste, contacte a la administración.')}
           </p>
-          {/* ── DEBUG: error real visible ── */}
-          <div className="my-4 p-4 bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700 rounded-lg text-left max-w-2xl w-full overflow-auto">
-            <p className="text-sm font-bold text-red-800 dark:text-red-300 mb-1">Error:</p>
-            <pre className="text-xs text-red-700 dark:text-red-400 whitespace-pre-wrap break-words">
-              {err?.message || String(err)}
-            </pre>
-            {err?.stack && (
-              <>
-                <p className="text-sm font-bold text-red-800 dark:text-red-300 mt-3 mb-1">Stack:</p>
-                <pre className="text-xs text-red-700 dark:text-red-400 whitespace-pre-wrap break-words max-h-48 overflow-auto">
-                  {err.stack}
-                </pre>
-              </>
-            )}
-          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 max-w-md">
+            Si el error continúa después de recargar, informe a la administración indicando la pantalla donde ocurrió.
+          </p>
+          {import.meta?.env?.DEV && (
+            <div className="my-4 p-4 bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700 rounded-lg text-left max-w-2xl w-full overflow-auto">
+              <p className="text-sm font-bold text-red-800 dark:text-red-300 mb-1">Detalle técnico:</p>
+              <pre className="text-xs text-red-700 dark:text-red-400 whitespace-pre-wrap break-words">
+                {err?.message || String(err)}
+              </pre>
+              {err?.stack && (
+                <>
+                  <p className="text-sm font-bold text-red-800 dark:text-red-300 mt-3 mb-1">Stack:</p>
+                  <pre className="text-xs text-red-700 dark:text-red-400 whitespace-pre-wrap break-words max-h-48 overflow-auto">
+                    {err.stack}
+                  </pre>
+                </>
+              )}
+            </div>
+          )}
           {/* ── FIN DEBUG ── */}
           <button
             onClick={() => window.location.reload()}

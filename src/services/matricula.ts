@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import type { GuardianIntakeRecord } from './guardianIntake';
 import { normalizeRun, validateRun, isRutFormatValid, formatRunDisplay } from '../utils/rut';
 import { escapeHtml } from '../utils/html';
+import { friendlyError } from '../utils/friendlyError';
 
 // Types (lightweight to avoid adding global type deps now)
 export interface GuardianRecord {
@@ -293,7 +294,7 @@ export async function setStudentPrioritario(studentId: string, year: number, pri
     p_prioritario: prioritario,
   });
   if (error) {
-    toast.error(error.message || 'No se pudo actualizar la condición del alumno');
+    toast.error(friendlyError(error, 'No se pudo actualizar la condición de prioritario del alumno. Verifique que esté matriculado en el año seleccionado e intente nuevamente.'));
     return null;
   }
   return data as any;
@@ -2775,8 +2776,6 @@ export async function finalizeEnrollmentPreview(
     return data;
   } catch (e: any) {
     console.error('finalizeEnrollmentPreview error', e);
-    const message = e?.message || 'No se pudo preparar la confirmación de matrícula';
-    toast.error(message);
     throw e;
   }
 }
@@ -2809,8 +2808,6 @@ export async function finalizeEnrollmentConfirm(
     return data;
   } catch (e: any) {
     console.error('finalizeEnrollmentConfirm error', e);
-    const message = e?.message || 'No se pudo confirmar la matrícula';
-    toast.error(message);
     throw e;
   }
 }

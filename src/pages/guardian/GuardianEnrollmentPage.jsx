@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { friendlyError } from '../../utils/friendlyError';
 import { useGuardianData } from '../../contexts/GuardianContext';
 import { useGuardianIntakeGate } from '../../hooks/useGuardianIntakeGate';
 import { addStudentToEnrollment, removeStudentFromEnrollment, updateEnrollmentMeta, ensureEnrollmentDocuments, finalizeEnrollmentPreview, finalizeEnrollmentConfirm } from '../../services/matricula';
@@ -309,8 +310,7 @@ export function GuardianEnrollmentPage() {
       toast.success('Reenviamos la confirmación a tu correo.', { id: 'completion-email' });
     } catch (error) {
       console.error('Error enviando confirmación', error);
-      const message = error?.message || 'No pudimos enviar el correo de confirmación.';
-      toast.error(message, { id: 'completion-email' });
+      toast.error(friendlyError(error, 'No pudimos enviar el correo de confirmación. Verifique el correo del apoderado e intente nuevamente.'), { id: 'completion-email' });
     } finally {
       setSendingCompletionEmail(false);
     }
@@ -324,7 +324,8 @@ export function GuardianEnrollmentPage() {
       setFinalizePreview(preview);
       setFinalizeOpen(true);
     } catch (e) {
-      // toast handled in service
+      console.error('Error preparing finalization', e);
+      toast.error(friendlyError(e, 'No se pudo preparar la confirmación de matrícula. Complete los pasos pendientes e intente nuevamente.'));
     } finally {
       setFinalizing(false);
     }
@@ -340,7 +341,8 @@ export function GuardianEnrollmentPage() {
       toast.success('Matrícula confirmada');
       await refresh({ force: true });
     } catch (e) {
-      // toast handled in service
+      console.error('Error confirming finalization', e);
+      toast.error(friendlyError(e, 'No se pudo confirmar la matrícula. Intente nuevamente; si el problema persiste, contacte a secretaría administrativa.'));
     } finally {
       setFinalizing(false);
     }

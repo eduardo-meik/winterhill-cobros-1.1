@@ -267,7 +267,7 @@ async function renderPdf(payload: PdfRequestPayload): Promise<Buffer> {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method Not Allowed' });
+    res.status(405).json({ error: 'Método no permitido.' });
     return;
   }
 
@@ -276,11 +276,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     user = await authenticate(req.headers?.authorization as string | undefined);
   } catch (error) {
     console.error('[render-pdf] Authentication check failed', error);
-    res.status(503).json({ error: 'Authentication service unavailable' });
+    res.status(503).json({ error: 'No se pudo verificar la sesión. Intente nuevamente en unos minutos.' });
     return;
   }
   if (!user) {
-    res.status(401).json({ error: 'Authentication required' });
+    res.status(401).json({ error: 'Su sesión expiró. Vuelva a iniciar sesión e intente nuevamente.' });
     return;
   }
 
@@ -291,16 +291,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     payload = raw ? (JSON.parse(raw) as PdfRequestPayload) : ({} as PdfRequestPayload);
   } catch (error) {
     if (error instanceof PayloadTooLargeError) {
-      res.status(413).json({ error: 'Request body exceeds 10 MiB' });
+      res.status(413).json({ error: 'El documento es demasiado grande para generarse (máximo 10 MB).' });
       return;
     }
     console.error('[render-pdf] Invalid request payload', error);
-    res.status(400).json({ error: 'Invalid JSON payload' });
+    res.status(400).json({ error: 'Los datos del documento no son válidos. Recargue la página e intente nuevamente.' });
     return;
   }
 
   if (!payload?.html || typeof payload.html !== 'string') {
-    res.status(400).json({ error: 'Missing html in request body' });
+    res.status(400).json({ error: 'Faltan los datos del documento para generar el PDF. Recargue la página e intente nuevamente.' });
     return;
   }
 
@@ -309,10 +309,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     release = await acquireSlot(user.id);
   } catch (error: any) {
     if (error?.code === 'TIMEOUT') {
-      res.status(503).json({ error: 'PDF service is busy, try again later' });
+      res.status(503).json({ error: 'El servicio de documentos está ocupado. Espere unos segundos e intente nuevamente.' });
       return;
     }
-    res.status(429).json({ error: 'Too many PDF requests' });
+    res.status(429).json({ error: 'Hay demasiadas solicitudes de documentos en este momento. Espere unos minutos e intente nuevamente.' });
     return;
   }
 
@@ -324,7 +324,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.send(pdfBuffer);
   } catch (error) {
     console.error('[render-pdf] Failed to render PDF', error);
-    res.status(500).json({ error: 'Failed to render PDF' });
+    res.status(500).json({ error: 'No se pudo generar el documento PDF. Intente nuevamente; si el problema continúa, contacte a la administración.' });
   } finally {
     release();
   }

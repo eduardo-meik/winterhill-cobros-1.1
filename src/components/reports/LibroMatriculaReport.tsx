@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { generateAndExportLibroMatricula } from '../../services/libroMatricula';
+import { friendlyError } from '../../utils/friendlyError';
 import toast from 'react-hot-toast';
 
 export function LibroMatriculaReport() {
@@ -22,8 +23,7 @@ export function LibroMatriculaReport() {
       });
     } catch (error) {
       console.error('Error generando reporte:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Error al generar el reporte';
-      toast.error(errorMessage, { id: 'libro-reporte' });
+      toast.error(friendlyError(error, 'No se pudo generar el Libro de Matrícula. Verifique el año y el estado seleccionados, e intente nuevamente.'), { id: 'libro-reporte' });
     } finally {
       setLoading(false);
     }

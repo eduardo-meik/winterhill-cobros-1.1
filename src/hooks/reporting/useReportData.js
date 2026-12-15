@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../services/supabase';
 import { useAcademicYear } from '../../contexts/AcademicYearContext';
 import { parseCalendarDate } from '../../services/feeService';
+import { friendlyError } from '../../utils/friendlyError';
 
 const FEE_PAGE_SIZE = 1000;
 
@@ -267,11 +268,11 @@ export function useReportData() {
       console.error('Error fetching fees:', error);
 
       if (error.message && error.message.includes('network')) {
-        toast.error('Error de conexión. Verifique su conexión a internet.');
+        toast.error('No se pudo conectar con el servidor. Verifique su conexión a internet e intente nuevamente.');
       } else if (error.code === 'PGRST116') {
-        toast.error('Error en los filtros aplicados. Por favor revise e intente nuevamente.');
+        toast.error('Error en los filtros aplicados. Revise los filtros e intente nuevamente.');
       } else {
-        toast.error('Error al cargar los aranceles');
+        toast.error(friendlyError(error, 'No se pudieron cargar los aranceles. Recargue la página e intente nuevamente.'));
       }
       setData([]);
     } finally {

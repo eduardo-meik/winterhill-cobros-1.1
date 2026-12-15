@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { friendlyError } from '../../utils/friendlyError';
 import { useAuth } from '../../contexts/AuthContext';
 import { useGuardianData } from '../../contexts/GuardianContext';
 import { useGuardianIntakeGate } from '../../hooks/useGuardianIntakeGate';
@@ -109,8 +110,7 @@ export const GuardianWelcomePage = () => {
       toast.success('Reenviamos la confirmación a tu correo.', { id: 'completion-email' });
     } catch (error) {
       console.error('Error enviando confirmación', error);
-      const message = error?.message || 'No pudimos enviar el correo de confirmación.';
-      toast.error(message, { id: 'completion-email' });
+      toast.error(friendlyError(error, 'No pudimos enviar el correo de confirmación. Verifique el correo del apoderado e intente nuevamente.'), { id: 'completion-email' });
     } finally {
       setSendingCompletionEmail(false);
     }

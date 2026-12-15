@@ -28,6 +28,7 @@ import {
   generateEnrollmentReceiptPdf,
 } from '../../services/enrollmentReceipt';
 import { escapeHtml } from '../../utils/html';
+import { friendlyError } from '../../utils/friendlyError';
 import toast from 'react-hot-toast';
 
 /**
@@ -348,12 +349,7 @@ export function useDocumentGeneration({
       toast.success('PDF descargado exitosamente', { id: 'pdf-download' });
     } catch (err) {
       console.error('Download PDF error:', err?.message || err);
-      const errMsg = err?.message || '';
-      if (errMsg.includes('ERR_CONNECTION_REFUSED') || errMsg.includes('Failed to fetch')) {
-        toast.error('No se pudo conectar con el servicio de generación de PDF. Por favor, intente nuevamente en unos momentos.', { id: 'pdf-download' });
-      } else {
-        toast.error('Error al generar el PDF. Por favor, intente nuevamente o contacte a soporte técnico si el problema persiste.', { id: 'pdf-download' });
-      }
+      toast.error(friendlyError(err, 'No se pudo generar el PDF. Verifique su conexión e intente nuevamente; si el problema persiste, contacte a la administración.'), { id: 'pdf-download' });
     }
   }, [previewHtml, guardian, documentRecord, _buildPreviewBundleHtml, year]);
 
@@ -446,7 +442,7 @@ export function useDocumentGeneration({
       toast.success('Descarga completada', { id: 'pdf-download-single' });
     } catch (e) {
       console.error('Error downloading single PDF:', e?.message || e);
-      toast.error('Error al descargar documento', { id: 'pdf-download-single' });
+      toast.error(friendlyError(e, 'No se pudo descargar el documento. Verifique su conexión e intente nuevamente.'), { id: 'pdf-download-single' });
     }
   }, [guardian, enrollment, year, economic, studentEconomicMap, paymentMethod, cheques, descuentoInfo, paymentPlan, documentRecord, _buildStudentsWithCourse]);
 
@@ -482,7 +478,7 @@ export function useDocumentGeneration({
       toast.success('Contrato de Prestación enviado por correo', { id: 'pagare-send' });
     } catch (err) {
       console.error('Enviar pagaré error:', err?.message || err);
-      toast.error(err?.message || 'No se pudo enviar el pagaré', { id: 'pagare-send' });
+      toast.error(friendlyError(err, 'No se pudo enviar el contrato por correo. Verifique el correo del apoderado y su conexión, e intente nuevamente.'), { id: 'pagare-send' });
     } finally {
       setSendingPagare(false);
     }
@@ -575,16 +571,7 @@ export function useDocumentGeneration({
       toast.dismiss('finalize-enrollment');
     } catch (error) {
       console.error('Error previewing finalization:', error?.message || error);
-      const errorMsg = error?.message || '';
-      if (errorMsg.includes('PLAN_MISSING')) toast.error('Falta el plan de pagos aprobado. La secretaría debe aprobarlo antes de finalizar la matrícula.');
-      else if (errorMsg.includes('PLAN_STALE')) toast.error('El plan aprobado ya no coincide con la matrícula. La secretaría debe aprobarlo nuevamente.');
-      else if (errorMsg.includes('ENROLLMENT_COMPLETED')) toast.error('Esta matrícula ya está finalizada.');
-      else if (errorMsg.includes('NO_STUDENTS')) toast.error('Debe agregar al menos un estudiante para finalizar la matrícula.');
-      else if (errorMsg.includes('MISSING_RELATION')) toast.error('Falta la relación entre estudiante y apoderado. Contacte a secretaría administrativa.');
-      else if (errorMsg.includes('CURSO_INVALIDO')) toast.error('El curso elegido no corresponde al grado del alumno. Revise "Curso para matrícula" en los datos económicos.');
-      else if (errorMsg.includes('CURSO_FALTANTE')) toast.error('Falta seleccionar el curso de matrícula para uno o más alumnos.');
-      else if (errorMsg.includes('ALUMNO_EGRESADO')) toast.error('Uno de los alumnos egresó de 4° Medio y no puede matricularse.');
-      else toast.error('Error al preparar la confirmación de matrícula. Verifique que haya completado todos los pasos.', { id: 'finalize-enrollment' });
+      toast.error(friendlyError(error, 'No se pudo preparar la confirmación de matrícula. Verifique que completó todos los pasos e intente nuevamente; si el problema persiste, contacte a secretaría administrativa.'), { id: 'finalize-enrollment' });
     } finally {
       setFinalizing(false);
     }
@@ -611,10 +598,10 @@ export function useDocumentGeneration({
       setFinalizeAlert({
         type: 'error',
         message: isCourseError
-          ? 'El curso de matrícula no corresponde: el alumno debe quedar en el grado que le toca (siguiente grado, o el mismo si repite). Revise "Curso para matrícula" y vuelva a intentar.'
+          ? friendlyError(error, 'El curso de matrícula no es válido. Revise "Curso para matrícula" en Datos Económicos y vuelva a intentarlo.')
           : isDuplicateFeeError
-          ? 'No se pudo finalizar la matrícula porque ya existen cuotas generadas para este estudiante y apoderado. Verifica que no hayas finalizado esta matrícula antes o que no existan cuotas duplicadas para este alumno. Si el problema persiste, contacta al administrador indicando el RUT del alumno y del apoderado.'
-          : rawMessage || 'Error al finalizar matrícula',
+          ? 'No se pudo finalizar la matrícula porque ya existen cuotas generadas para este estudiante y apoderado. Verifique que no haya finalizado esta matrícula antes. Si el problema persiste, contacte a secretaría administrativa indicando el RUT del alumno y del apoderado.'
+          : friendlyError(error, 'No se pudo finalizar la matrícula. Revise que todos los pasos estén completos e intente nuevamente; si el problema persiste, contacte a secretaría administrativa.'),
       });
     } finally {
       setFinalizing(false);
@@ -653,7 +640,7 @@ export function useDocumentGeneration({
       toast.success('Comprobante descargado', { id: 'receipt-dl' });
     } catch (error) {
       console.error('Error downloading receipt:', error?.message || error);
-      toast.error(error?.message?.includes('folio') ? 'Falta el número de folio. Por favor, finalice la matrícula primero.' : 'Error al generar el comprobante de matrícula. Por favor, intente nuevamente.', { id: 'receipt-dl' });
+      toast.error(error?.message?.includes('folio') ? 'Falta el número de folio. Finalice la matrícula antes de descargar el comprobante.' : friendlyError(error, 'No se pudo generar el comprobante de matrícula. Intente nuevamente; si el problema persiste, contacte a secretaría administrativa.'), { id: 'receipt-dl' });
     }
   }, [enrollmentFolio, guardian, enrollment, year, _buildReceiptStudents]);
 
@@ -705,10 +692,7 @@ export function useDocumentGeneration({
       toast.success('Comprobante enviado por correo', { id: 'receipt-email', duration: 8000 });
     } catch (error) {
       console.error('Error emailing receipt:', error?.message || error);
-      const errMsg = error?.message || '';
-      if (errMsg.includes('tardó demasiado') || errMsg.includes('PDF service error')) toast.error(errMsg, { id: 'receipt-email', duration: 6000 });
-      else if (errMsg.includes('email') || errMsg.includes('mail')) toast.error('Error al enviar el correo. Verifique que su dirección de correo sea válida o intente nuevamente más tarde.', { id: 'receipt-email' });
-      else toast.error('Error al enviar el comprobante por correo. Por favor, descárguelo manualmente.', { id: 'receipt-email' });
+      toast.error(friendlyError(error, 'No se pudo enviar el comprobante por correo. Descárguelo manualmente o intente nuevamente más tarde.'), { id: 'receipt-email', duration: 6000 });
     } finally {
       setSendingEnrollmentReceipt(false);
     }

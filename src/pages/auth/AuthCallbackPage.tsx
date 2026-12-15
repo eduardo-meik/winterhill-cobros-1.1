@@ -22,7 +22,7 @@ export function AuthCallbackPage() {
             'authCallback', 
             { level: 'ERROR', area: 'AUTH', error }
           );
-          toast.error('Error al procesar la autenticación');
+          toast.error('No se pudo procesar la autenticación. Vuelva a intentar iniciar sesión.');
           navigate('/login');
           return;
         }
@@ -45,7 +45,7 @@ export function AuthCallbackPage() {
             'authCallback', 
             { level: 'WARN', area: 'AUTH' }
           );
-          toast.error('No se pudo completar la autenticación');
+          toast.error('No se pudo completar la autenticación. Vuelva a iniciar sesión con su correo o con Google.');
           navigate('/login');
         }
       } catch (error: any) {
@@ -56,7 +56,7 @@ export function AuthCallbackPage() {
           'authCallbackCatch', 
           { level: 'ERROR', area: 'AUTH', error }
         );
-        toast.error('Error inesperado durante la autenticación');
+        toast.error('Ocurrió un error inesperado durante la autenticación. Vuelva a intentar iniciar sesión.');
         navigate('/login');
       }
     };

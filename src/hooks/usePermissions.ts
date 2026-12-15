@@ -33,7 +33,7 @@ export const usePermissions = (): PermissionHookReturn => {
   const authContext = useContext(AuthContext);
   
   if (!authContext) {
-    throw new Error('usePermissions must be used within an AuthProvider');
+    throw new Error('usePermissions debe usarse dentro de un AuthProvider');
   }
   
   const { user } = authContext;
@@ -72,7 +72,7 @@ export const useUserProfile = (): UserProfile => {
   const authContext = useContext(AuthContext);
   
   if (!authContext) {
-    throw new Error('useUserProfile must be used within an AuthProvider');
+    throw new Error('useUserProfile debe usarse dentro de un AuthProvider');
   }
   
   // SECURITY FIX: Default to READONLY (least privilege) instead of ADMIN

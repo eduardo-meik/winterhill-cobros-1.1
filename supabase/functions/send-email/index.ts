@@ -135,16 +135,16 @@ async function authorizeEmail(
     .from("guardians").select("id, owner_id").ilike("email", body.to).limit(1).maybeSingle();
   if (recipientError) throw recipientError;
   if (!recipient) {
-    return { status: 403, error: "Recipient is not a registered guardian" };
+    return { status: 403, error: "El correo del destinatario no está registrado como apoderado. Revise y actualice el correo en la ficha del apoderado." };
   }
   if (!isStaff && recipient.owner_id !== userId) {
-    return { status: 403, error: "Recipient does not belong to the caller" };
+    return { status: 403, error: "No tiene permisos para enviar correos a este destinatario. Verifique el correo del apoderado o contacte a la administración." };
   }
 
   if (!isStaff) {
     for (const attachment of body.attachments ?? []) {
       if ((attachment.type ?? "application/pdf") !== "application/pdf") {
-        return { status: 403, error: "Only PDF attachments are allowed" };
+        return { status: 403, error: "Solo se permiten archivos adjuntos en formato PDF. Intente nuevamente sin adjuntos." };
       }
     }
   }
@@ -158,7 +158,7 @@ async function authorizeEmail(
       || await ownsEnrollmentRecord(adminClient, "enrollments", body.related_id, userId)
       || await ownsEnrollmentRecord(adminClient, "enrollment_documents", body.related_id, userId);
     if (!ownsRecord) {
-      return { status: 403, error: "Related record does not belong to the caller" };
+      return { status: 403, error: "No tiene permisos para enviar este correo con el registro seleccionado. Recargue la página e intente nuevamente." };
     }
   }
 
@@ -264,7 +264,7 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
   if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method Not Allowed" }), {
+    return new Response(JSON.stringify({ error: "Método no permitido." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 405,
     });
@@ -275,39 +275,39 @@ Deno.serve(async (req: Request) => {
     body = await readJsonBody(req) as RequestBody;
   } catch (e) {
     const tooLarge = e instanceof BodyTooLargeError;
-    return new Response(JSON.stringify({ error: tooLarge ? "Request body exceeds 16MB" : "Invalid JSON body" }), {
+    return new Response(JSON.stringify({ error: tooLarge ? "El correo es demasiado grande (máximo 16 MB). Reduzca el tamaño del archivo adjunto e intente nuevamente." : "Los datos del correo no son válidos. Recargue la página e intente nuevamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: tooLarge ? 413 : 400,
     });
   }
 
   if (!body?.to || typeof body.to !== "string" || !EMAIL_REGEX.test(body.to)) {
-    return new Response(JSON.stringify({ error: "Invalid 'to' email" }), {
+    return new Response(JSON.stringify({ error: "El correo del destinatario no es válido. Revise y actualice el correo del apoderado." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
   }
   if (!body?.subject || typeof body.subject !== "string") {
-    return new Response(JSON.stringify({ error: "'subject' is required" }), {
+    return new Response(JSON.stringify({ error: "No se pudo preparar el correo: falta el asunto. Recargue la página e intente nuevamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
   }
   if (!body?.html || typeof body.html !== "string") {
-    return new Response(JSON.stringify({ error: "'html' is required" }), {
+    return new Response(JSON.stringify({ error: "No se pudo preparar el correo: falta el contenido. Recargue la página e intente nuevamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
   }
   if (body.type !== undefined &&
       !["receipt", "pagare", "other", "comprobante", "prestacion"].includes(body.type)) {
-    return new Response(JSON.stringify({ error: "Invalid email type" }), {
+    return new Response(JSON.stringify({ error: "El tipo de correo no es válido. Recargue la página e intente nuevamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
   }
   if (body.related_id !== undefined && typeof body.related_id !== "string") {
-    return new Response(JSON.stringify({ error: "Invalid related ID" }), {
+    return new Response(JSON.stringify({ error: "La referencia del correo no es válida. Recargue la página e intente nuevamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
@@ -315,13 +315,13 @@ Deno.serve(async (req: Request) => {
 
   // Validate attachments
   if (body.attachments !== undefined && !Array.isArray(body.attachments)) {
-    return new Response(JSON.stringify({ error: "'attachments' must be an array" }), {
+    return new Response(JSON.stringify({ error: "Los archivos adjuntos no son válidos. Intente nuevamente sin adjuntos." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
   }
   if (body.attachments && body.attachments.length > MAX_ATTACHMENTS) {
-    return new Response(JSON.stringify({ error: `Too many attachments (max ${MAX_ATTACHMENTS})` }), {
+    return new Response(JSON.stringify({ error: `El correo tiene demasiados archivos adjuntos (máximo ${MAX_ATTACHMENTS}). Intente nuevamente con menos archivos.` }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });
@@ -334,7 +334,7 @@ Deno.serve(async (req: Request) => {
           attachment.content.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.content) ||
           (attachment.type !== undefined &&
             (typeof attachment.type !== "string" || /[\x00-\x1f\x7f]/.test(attachment.type)))) {
-        return new Response(JSON.stringify({ error: "Invalid attachment" }), {
+        return new Response(JSON.stringify({ error: "Uno de los archivos adjuntos no es válido. Intente nuevamente sin adjuntos o contacte a la administración." }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 400,
         });
@@ -342,7 +342,7 @@ Deno.serve(async (req: Request) => {
     }
     const totalBytes = body.attachments.reduce((acc, a) => acc + base64ByteLength(a.content || ""), 0);
     if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
-      return new Response(JSON.stringify({ error: "Attachments exceed 10MB total size" }), {
+      return new Response(JSON.stringify({ error: "Los archivos adjuntos superan el tamaño máximo permitido (10 MB). Reduzca su tamaño e intente nuevamente." }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
       });
@@ -366,13 +366,13 @@ Deno.serve(async (req: Request) => {
   });
 
   if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
-    return new Response(JSON.stringify({ error: "Server configuration error (Supabase keys)" }), {
+    return new Response(JSON.stringify({ error: "El servicio de correo no está disponible en este momento. Intente más tarde o contacte a la administración." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });
   }
   if (!apiKey || !from) {
-    return new Response(JSON.stringify({ error: `Email provider not configured. Missing: ${!apiKey ? 'EMAIL_API_KEY' : ''} ${!from ? 'EMAIL_FROM' : ''}` }), {
+    return new Response(JSON.stringify({ error: "El servicio de correo no está configurado. Contacte a la administración del colegio." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 500,
     });
@@ -385,13 +385,13 @@ Deno.serve(async (req: Request) => {
     user = await getAuthUser(req, supabaseUrl, supabaseAnonKey);
   } catch (error) {
     console.error("Could not verify email sender", error);
-    return new Response(JSON.stringify({ error: "Authentication service unavailable" }), {
+    return new Response(JSON.stringify({ error: "No se pudo verificar su sesión. Intente nuevamente en unos minutos; si persiste, vuelva a iniciar sesión." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 503,
     });
   }
   if (!user) {
-    return new Response(JSON.stringify({ error: "Authentication required" }), {
+    return new Response(JSON.stringify({ error: "Su sesión expiró. Vuelva a iniciar sesión e intente nuevamente." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 401,
     });
@@ -402,14 +402,14 @@ Deno.serve(async (req: Request) => {
     rl = await rateLimitOrReject(adminClient, user.id);
   } catch (error) {
     console.error("Could not enforce email rate limit", error);
-    return new Response(JSON.stringify({ error: "Rate limit service unavailable" }), {
+    return new Response(JSON.stringify({ error: "El servicio de correo no está disponible en este momento. Intente nuevamente en unos minutos." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 503,
     });
   }
   if (!rl.allowed) {
     const resetSeconds = Math.max(0, Math.ceil((new Date(rl.reset_at).getTime() - Date.now()) / 1000));
-    return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+    return new Response(JSON.stringify({ error: "Ha enviado demasiados correos en poco tiempo. Espere unos minutos e intente nuevamente." }), {
       status: 429,
       headers: {
         ...corsHeaders,
@@ -433,7 +433,7 @@ Deno.serve(async (req: Request) => {
     }
   } catch (error) {
     console.error("Could not authorize email", error);
-    return new Response(JSON.stringify({ error: "Authorization service unavailable" }), {
+    return new Response(JSON.stringify({ error: "No se pudo verificar el permiso para enviar el correo. Intente nuevamente en unos minutos." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 503,
     });
@@ -488,7 +488,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (status === "failed") {
-    return new Response(JSON.stringify({ error: errorMsg }), {
+    return new Response(JSON.stringify({ error: "No se pudo enviar el correo: el servicio de correo rechazó el envío. Intente nuevamente en unos minutos; si el problema persiste, contacte a la administración." }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 502,
     });

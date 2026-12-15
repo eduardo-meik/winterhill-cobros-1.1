@@ -167,18 +167,26 @@ async function generatePuppeteerPDFFromHTML(options: PDFGenerationOptions): Prom
     });
 
     if (response.status === 401) {
-      throw new Error('La sesión expiró. Vuelva a iniciar sesión para generar el PDF.');
+      throw new Error('Su sesión expiró. Vuelva a iniciar sesión para generar el documento.');
+    }
+    if (response.status === 429) {
+      throw new Error('Hay demasiadas solicitudes de documentos en este momento. Espere unos minutos e intente nuevamente.');
+    }
+    if (response.status === 503) {
+      throw new Error('El servicio de documentos está saturado o iniciándose. Espere unos segundos e intente nuevamente.');
     }
     if (!response.ok) {
-      const errorText = await response.text().catch(() => response.statusText);
-      throw new Error(`Remote PDF service error: ${response.status} ${errorText}`);
+      throw new Error('No se pudo generar el documento PDF. Intente nuevamente; si el problema continúa, contacte a la administración.');
     }
 
     const arrayBuffer = await response.arrayBuffer();
     return new Blob([arrayBuffer], { type: 'application/pdf' });
   } catch (error: any) {
-    if (error.name === 'AbortError') {
-      throw new Error(`El servicio de PDF tardó demasiado (${Math.round(PDF_SERVICE_TIMEOUT_MS/1000)}s). Puede que esté "despertando", por favor intente nuevamente.`);
+    if (error?.name === 'AbortError') {
+      throw new Error(`El servicio de documentos tardó demasiado (${Math.round(PDF_SERVICE_TIMEOUT_MS/1000)}s) en responder. Espere unos segundos e intente nuevamente.`);
+    }
+    if (error instanceof TypeError || /failed to fetch|load failed|network/i.test(String(error?.message || ''))) {
+      throw new Error('No se pudo conectar con el servicio de documentos. Verifique su conexión a internet e intente nuevamente.');
     }
     throw error;
   } finally {

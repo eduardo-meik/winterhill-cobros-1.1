@@ -144,7 +144,7 @@ export async function submitIntake() {
 }
 
 export async function adminFetchGuardianIntake(guardianId: string, year?: number): Promise<GuardianIntakeRecord | null> {
-  if (!guardianId) throw new Error('guardianId required');
+  if (!guardianId) throw new Error('No se pudo identificar al apoderado. Recargue la página e intente nuevamente.');
   const targetYear = year ?? CURRENT_YEAR;
   const { data, error } = await supabase
     .from('guardian_intake_surveys')
@@ -178,7 +178,7 @@ export async function adminUpsertGuardianIntake(
   payload: Record<string, any>,
   year?: number
 ) {
-  if (!guardianId) throw new Error('guardianId required');
+  if (!guardianId) throw new Error('No se pudo identificar al apoderado. Recargue la página e intente nuevamente.');
   const processedPayload = { ...payload };
   if (Array.isArray(processedPayload.student_lives_with)) {
     processedPayload.student_lives_with = processedPayload.student_lives_with.join('|');
@@ -197,7 +197,7 @@ export async function adminUpsertGuardianIntake(
 }
 
 export async function adminSubmitGuardianIntake(guardianId: string, year?: number) {
-  if (!guardianId) throw new Error('guardianId required');
+  if (!guardianId) throw new Error('No se pudo identificar al apoderado. Recargue la página e intente nuevamente.');
   const args: Record<string, any> = { p_guardian_id: guardianId };
   if (year) args.p_year = year;
   const { data, error } = await supabase.rpc('admin_submit_guardian_intake', args);

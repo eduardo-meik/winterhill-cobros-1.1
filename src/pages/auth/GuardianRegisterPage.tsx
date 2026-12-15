@@ -53,7 +53,7 @@ export function GuardianRegisterPage() {
     try {
       const { data, error } = await supabase.rpc('claim_guardian_by_run', { input_run: normalized });
       if (error) {
-        toast.error(friendlyError(error, 'Error vinculando apoderado.'));
+        toast.error(friendlyError(error, 'No se pudo vincular el apoderado. Verifique su RUN e intente nuevamente; si persiste, contacte a secretaría administrativa.'));
         return;
       }
       switch (data?.status) {
@@ -104,7 +104,7 @@ export function GuardianRegisterPage() {
       await claimGuardian(v.clean!);
     } catch (error: any) {
       if (!error.message?.includes('Error al registrar')) {
-        toast.error(friendlyError(error, 'Error creando la cuenta.'));
+        toast.error(friendlyError(error, 'No se pudo crear la cuenta. Verifique el correo y la contraseña (mínimo 8 caracteres, una mayúscula y un número) e intente nuevamente.'));
       }
     }
   };

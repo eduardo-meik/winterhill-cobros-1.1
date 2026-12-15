@@ -63,7 +63,7 @@ export function AcademicYearProvider({ children }) {
 export function useAcademicYear() {
   const ctx = useContext(AcademicYearContext);
   if (!ctx) {
-    throw new Error('useAcademicYear must be used within an AcademicYearProvider');
+    throw new Error('useAcademicYear debe usarse dentro de un AcademicYearProvider');
   }
   return ctx;
 }

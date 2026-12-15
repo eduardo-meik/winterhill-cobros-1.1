@@ -55,7 +55,7 @@ export const GuardianClaimPage = () => {
       debugLog('Calling RPC claim_guardian_by_run', { input_run: clean });
       const { data, error } = await supabase.rpc('claim_guardian_by_run', { input_run: clean });
       if (error) {
-        toast.error(friendlyError(error, 'Error en la reclamación.'));
+        toast.error(friendlyError(error, 'No se pudo completar la reclamación del apoderado. Verifique su RUN e intente nuevamente; si persiste, contacte a secretaría administrativa.'));
         debugLog('RPC error', error);
         return;
       }
@@ -91,7 +91,7 @@ export const GuardianClaimPage = () => {
       }
       debugLog('Role refreshed');
     } catch (err) {
-      toast.error(friendlyError(err, 'Error inesperado.'));
+      toast.error(friendlyError(err, 'Ocurrió un error inesperado al reclamar el apoderado. Recargue la página e intente nuevamente.'));
       debugLog('Unexpected error', err);
     } finally {
       setClaiming(false);

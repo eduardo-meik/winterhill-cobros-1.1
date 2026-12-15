@@ -82,6 +82,6 @@ test('rejects a streamed body over 10 MiB before launching Chromium', async () =
   const { send, launches } = setup();
   const response = await send([Buffer.alloc(10 * 1024 * 1024), Buffer.from('x')]);
   assert.equal(response.statusCode, 413);
-  assert.equal(response.body.error, 'Request body exceeds 10 MiB');
+  assert.equal(response.body.error, 'El documento es demasiado grande para generarse (máximo 10 MB).');
   assert.equal(launches(), 0);
 });

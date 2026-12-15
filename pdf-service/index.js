@@ -183,20 +183,20 @@ app.post('/api/render-pdf', async (req, res) => {
     user = await authenticate(req);
   } catch (error) {
     console.error('[pdf-service] Authentication check failed:', error?.message);
-    return res.status(503).json({ error: 'Authentication service unavailable' });
+    return res.status(503).json({ error: 'No se pudo verificar la sesión. Intente nuevamente en unos minutos.' });
   }
   if (!user) {
-    return res.status(401).json({ error: 'Authentication required' });
+    return res.status(401).json({ error: 'Su sesión expiró. Vuelva a iniciar sesión e intente nuevamente.' });
   }
 
   const body = req.body || {};
   const html = body.html || body.htmlContent;
 
   if (!html || typeof html !== 'string') {
-    return res.status(400).json({ error: 'html is required and must be a string' });
+    return res.status(400).json({ error: 'Faltan los datos del documento para generar el PDF. Recargue la página e intente nuevamente.' });
   }
   if (html.length > MAX_HTML_LENGTH) {
-    return res.status(413).json({ error: 'html exceeds 2 MiB' });
+    return res.status(413).json({ error: 'El documento supera el tamaño máximo permitido (2 MB).' });
   }
 
   let release;
@@ -204,9 +204,9 @@ app.post('/api/render-pdf', async (req, res) => {
     release = await acquireSlot(user.id);
   } catch (error) {
     if (error.code === 'TIMEOUT') {
-      return res.status(503).json({ error: 'PDF service is busy, try again later' });
+      return res.status(503).json({ error: 'El servicio de documentos está ocupado. Espere unos segundos e intente nuevamente.' });
     }
-    return res.status(429).json({ error: 'Too many PDF requests' });
+    return res.status(429).json({ error: 'Hay demasiadas solicitudes de documentos en este momento. Espere unos minutos e intente nuevamente.' });
   }
 
   // Extract options from body.options or body root to support both formats
@@ -260,7 +260,7 @@ app.post('/api/render-pdf', async (req, res) => {
     return res.send(pdfBuffer);
   } catch (error) {
     console.error('Error generating PDF:', error);
-    return res.status(500).json({ error: 'Failed to generate PDF' });
+    return res.status(500).json({ error: 'No se pudo generar el documento PDF. Intente nuevamente; si el problema continúa, contacte a la administración.' });
   } finally {
     if (page) await page.close().catch(() => {});
     release();

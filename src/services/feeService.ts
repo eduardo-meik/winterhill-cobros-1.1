@@ -64,7 +64,7 @@ export async function fetchGuardianFees(
   year?: number
 ): Promise<Fee[]> {
   if (!guardianId) {
-    throw new Error('Guardian ID is required');
+    throw new Error('No se pudo identificar al apoderado. Recargue la página e intente nuevamente.');
   }
 
   const currentYear = year || new Date().getFullYear();
@@ -108,7 +108,7 @@ export async function fetchStudentFees(
   year?: number
 ): Promise<Fee[]> {
   if (!studentId) {
-    throw new Error('Student ID is required');
+    throw new Error('No se pudo identificar al estudiante. Recargue la página e intente nuevamente.');
   }
 
   const currentYear = year || new Date().getFullYear();
@@ -148,7 +148,7 @@ export async function fetchStudentFees(
  */
 export async function fetchGuardianFeesAllYears(guardianId: string): Promise<Fee[]> {
   if (!guardianId) {
-    throw new Error('Guardian ID is required');
+    throw new Error('No se pudo identificar al apoderado. Recargue la página e intente nuevamente.');
   }
 
   const { data, error } = await supabase

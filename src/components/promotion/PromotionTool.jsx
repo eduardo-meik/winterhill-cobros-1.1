@@ -94,7 +94,7 @@ export function PromotionTool() {
           } catch {
             return {
               ...student,
-              promotion: { suggestion: null, reason: 'Error fetching suggestion' },
+              promotion: { suggestion: null, reason: 'No se pudo obtener la sugerencia. Recargue la página e intente nuevamente.' },
             };
           }
         })
@@ -103,7 +103,7 @@ export function PromotionTool() {
       setStudents(withSuggestions);
     } catch (err) {
       console.error('Error fetching students for promotion:', err);
-      toast.error('Error al cargar estudiantes');
+      toast.error('No se pudieron cargar los estudiantes para promoción. Recargue la página e intente nuevamente.');
     } finally {
       setLoading(false);
     }
@@ -459,9 +459,12 @@ export function PromotionTool() {
                                   </span>
                                 ) : (
                                   <span className="text-xs text-gray-500 dark:text-gray-400 italic">
-                                    {reason.includes('graduating') ? 'Egresa' : 
-                                     reason.includes('No curso found') ? 'Sin curso destino' : 
-                                     reason.includes('no current') ? 'Sin curso asignado' : reason}
+                                    {reason.includes('No se pudo obtener') ? reason :
+                                     reason.includes('graduating') ? 'Egresa' :
+                                     reason.includes('No curso found') ? 'Sin curso destino' :
+                                     reason.includes('no current') ? 'Sin curso asignado' :
+                                     reason.includes('Promotion suggested') ? 'Promoción sugerida' :
+                                     'No elegible para promoción. Contacte a la administración si cree que es un error.'}
                                   </span>
                                 )}
                               </td>

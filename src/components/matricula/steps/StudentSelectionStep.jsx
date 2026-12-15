@@ -80,7 +80,7 @@ export function StudentSelectionStep({
                 role="alert"
                 className="mb-3 rounded-lg border border-red-200 dark:border-red-700 bg-red-50 dark:bg-red-900/30 p-3 text-xs text-red-800 dark:text-red-200"
               >
-                No se pudieron cargar los estudiantes: {studentsError}
+                {studentsError}
               </div>
             )}
             {assistedMode && !studentsError && allMyStudents.length === 0 && (

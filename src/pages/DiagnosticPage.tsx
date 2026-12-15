@@ -37,7 +37,7 @@ export function DiagnosticPage() {
       <div className="max-w-4xl mx-auto px-4">
         <div className="bg-white rounded-lg shadow-lg p-6">
           <h1 className="text-2xl font-bold mb-6 text-center">
-            🔍 Environment Variables Diagnostic
+            🔍 Diagnóstico de Variables de Entorno
           </h1>
           
           <div className={`p-4 rounded-lg mb-6 text-center ${
@@ -46,12 +46,12 @@ export function DiagnosticPage() {
               : 'bg-red-50 border border-red-200 text-red-800'
           }`}>
             <h2 className="text-xl font-semibold">
-              {allGood ? '✅ All Environment Variables OK' : '❌ Missing Environment Variables'}
+              {allGood ? '✅ Variables de entorno configuradas' : '❌ Faltan variables de entorno'}
             </h2>
             <p className="mt-2 text-sm">
               {allGood 
-                ? 'Your Vercel deployment has all required environment variables configured.'
-                : 'Some required environment variables are missing. Check your Vercel dashboard configuration.'
+                ? 'El despliegue en Vercel tiene todas las variables de entorno necesarias configuradas.'
+                : 'Faltan variables de entorno obligatorias. Agréguelas en la configuración del proyecto en Vercel y vuelva a desplegar.'
               }
             </p>
           </div>
@@ -59,13 +59,13 @@ export function DiagnosticPage() {
           <div className="grid md:grid-cols-2 gap-6">
             {/* Environment Variables Status */}
             <div className="bg-gray-50 p-4 rounded-lg">
-              <h3 className="font-semibold text-lg mb-3">Required Variables</h3>
+              <h3 className="font-semibold text-lg mb-3">Variables requeridas</h3>
               <div className="space-y-2">
                 {Object.entries(envStatus).map(([key, isSet]) => (
                   <div key={key} className="flex items-center justify-between p-2 bg-white rounded border">
                     <span className="font-mono text-sm">{key}</span>
                     <span className={`font-semibold ${isSet ? 'text-green-600' : 'text-red-600'}`}>
-                      {isSet ? '✅ SET' : '❌ MISSING'}
+                      {isSet ? '✅ Configurada' : '❌ Faltante'}
                     </span>
                   </div>
                 ))}
@@ -74,13 +74,13 @@ export function DiagnosticPage() {
 
             {/* URL Values */}
             <div className="bg-gray-50 p-4 rounded-lg">
-              <h3 className="font-semibold text-lg mb-3">URL Values</h3>
+              <h3 className="font-semibold text-lg mb-3">Valores de URL</h3>
               <div className="space-y-2">
                 {Object.entries(urls).map(([key, value]) => (
                   <div key={key} className="p-2 bg-white rounded border">
                     <div className="font-mono text-sm text-gray-600">{key}:</div>
                     <div className="text-xs break-all mt-1">
-                      {value || <span className="text-red-500">Not set</span>}
+                      {value || <span className="text-red-500">Sin configurar</span>}
                     </div>
                   </div>
                 ))}
@@ -90,7 +90,7 @@ export function DiagnosticPage() {
 
           {/* System Information */}
           <div className="mt-6 bg-gray-50 p-4 rounded-lg">
-            <h3 className="font-semibold text-lg mb-3">System Information</h3>
+            <h3 className="font-semibold text-lg mb-3">Información del sistema</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
               {Object.entries(systemInfo).map(([key, value]) => (
                 <div key={key} className="flex justify-between p-2 bg-white rounded border">
@@ -105,14 +105,14 @@ export function DiagnosticPage() {
 
           {/* Instructions */}
           <div className="mt-6 bg-blue-50 p-4 rounded-lg border border-blue-200">
-            <h3 className="font-semibold text-lg mb-3 text-blue-800">📋 How to Fix Missing Variables</h3>
+            <h3 className="font-semibold text-lg mb-3 text-blue-800">📋 Cómo corregir las variables faltantes</h3>
             <ol className="list-decimal list-inside space-y-2 text-blue-700 text-sm">
-              <li>Go to your Vercel project dashboard</li>
-              <li>Navigate to Settings → Environment Variables</li>
-              <li>Add each missing variable with the correct value</li>
-              <li>Make sure to select "Production" environment</li>
-              <li>Redeploy your application</li>
-              <li>Return to this page to verify the fix</li>
+              <li>Ingrese al panel del proyecto en Vercel</li>
+              <li>Vaya a Settings → Environment Variables</li>
+              <li>Agregue cada variable faltante con su valor correcto</li>
+              <li>Asegúrese de seleccionar el entorno "Production"</li>
+              <li>Vuelva a desplegar la aplicación</li>
+              <li>Regrese a esta página para verificar la corrección</li>
             </ol>
           </div>
 
@@ -121,7 +121,7 @@ export function DiagnosticPage() {
               onClick={() => window.location.reload()} 
               className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
             >
-              🔄 Refresh Check
+              🔄 Volver a verificar
             </button>
           </div>
         </div>

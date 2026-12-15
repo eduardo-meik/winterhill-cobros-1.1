@@ -27,22 +27,36 @@ export async function sendEmailViaFunction(payload: SendEmailPayload) {
     
     const { data, error } = response;
     
-    // If there's a network/invoke error with context
+    // If there's a network/invoke error with context, the Edge Function body has the real reason.
     if (error && error.context) {
-      // Try to read the response body
+      let responseText = '';
       try {
-        const responseText = await error.context.text();
+        responseText = await error.context.text();
+      } catch (readError) {
         if (import.meta.env.DEV) {
-          console.error('Error response body:', responseText);
+          console.error('Could not read error response:', readError);
         }
-        const errorData = JSON.parse(responseText);
-        throw new Error(errorData.error || errorData.message || 'Unknown error');
-      } catch (parseError) {
-        if (import.meta.env.DEV) {
-          console.error('Could not parse error response:', parseError);
-        }
-        throw new Error(error.message || 'Edge Function error');
       }
+
+      if (import.meta.env.DEV && responseText) {
+        console.error('Error response body:', responseText);
+      }
+
+      if (responseText) {
+        let errorData: any = null;
+        try {
+          errorData = JSON.parse(responseText);
+        } catch (parseError) {
+          if (import.meta.env.DEV) {
+            console.error('Could not parse error response:', parseError);
+          }
+        }
+        if (errorData?.error || errorData?.message) {
+          throw new Error(errorData.error || errorData.message);
+        }
+      }
+
+      throw new Error(error.message || 'No se pudo comunicar con el servicio de correo. Intente nuevamente en unos minutos.');
     }
     
     // If there's a network/invoke error without context
@@ -50,7 +64,7 @@ export async function sendEmailViaFunction(payload: SendEmailPayload) {
       if (import.meta.env.DEV) {
         console.error('Edge Function invocation error:', error.message);
       }
-      throw new Error(error.message || 'Unknown error');
+      throw new Error(error.message || 'No se pudo comunicar con el servicio de correo. Verifique su conexión e intente nuevamente.');
     }
     
     // If the function returned an error response

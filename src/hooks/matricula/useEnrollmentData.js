@@ -12,6 +12,7 @@ import {
   hasSignedRegularization,
 } from '../../services/matricula';
 import toast from 'react-hot-toast';
+import { friendlyError } from '../../utils/friendlyError';
 
 /**
  * Manages the core enrollment data lifecycle:
@@ -185,7 +186,7 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
     });
     if (error) {
       console.error('loadAssociatedStudents error:', error?.message || error);
-      setStudentsError(error.message || 'Error al cargar los estudiantes');
+      setStudentsError(friendlyError(error, 'No se pudieron cargar los estudiantes. Recargue la página e intente nuevamente.'));
       setAllMyStudents([]);
       return;
     }

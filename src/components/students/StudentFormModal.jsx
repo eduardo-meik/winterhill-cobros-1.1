@@ -240,7 +240,7 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess, c
 
         if (error) throw error;
         if (!newStudentData || !newStudentData.id) {
-          throw new Error('Failed to create student or retrieve ID.');
+          throw new Error('No se pudo registrar al estudiante. Intente nuevamente; si el problema persiste, contacte a la administración.');
         }
         studentIdToUpdate = newStudentData.id; // Get the ID of the new student
         toast.success('Estudiante registrado exitosamente');
@@ -321,18 +321,14 @@ export function StudentFormModal({ isOpen, onClose, student = null, onSuccess, c
       // 23505 unique_violation, 23503 foreign_key_violation, 23502 not_null_violation
       // 42501 insufficient_privilege (incluye violación de RLS)
       if (code === '23503' || msg.includes('foreign key constraint')) {
-        humanMessage = 'Error: El curso seleccionado no es válido (relación no encontrada).';
+        humanMessage = 'El curso seleccionado ya no está disponible. Recargue la página, vuelva a elegir el curso e intente nuevamente.';
       } else if (code === '23502' || msg.includes('not-null constraint')) {
-        humanMessage = 'Error: Faltan campos requeridos o están vacíos.';
+        humanMessage = 'Faltan campos obligatorios. Complete el nombre, RUN, curso y fecha de nacimiento antes de guardar.';
       } else if (code === '23505' || msg.toLowerCase().includes('duplicate key') || msg.toLowerCase().includes('already exists')) {
         // RUN duplicado u otra restricción única
-        humanMessage = 'Error: Ya existe un registro con estos datos (verifique RUN o campos únicos).';
+        humanMessage = 'Ya existe un estudiante registrado con este RUN. Verifique el número o busque al estudiante en la lista.';
       } else if (code === '42501' || msg.toLowerCase().includes('row-level security') || msg.toLowerCase().includes('rls')) {
-        humanMessage = 'Permisos insuficientes (RLS). Contacte a un administrador para habilitar la acción.';
-      } else if (msg.includes('violates foreign key constraint')) {
-        humanMessage = 'Error: El curso seleccionado no es válido.';
-      } else if (msg.includes('violates not-null constraint')) {
-        humanMessage = 'Error: Faltan campos requeridos.';
+        humanMessage = 'No tiene permisos para guardar estudiantes. Solicite a un administrador que habilite la acción e intente nuevamente.';
       }
 
       // Añadir detalles si existen y estamos en entorno de desarrollo

@@ -24,18 +24,18 @@ export function ProductionEnvCheck() {
     <div className="fixed top-0 left-0 right-0 z-50 bg-red-100 border border-red-400 text-red-700 px-4 py-3">
       <div className="flex items-center justify-between">
         <div>
-          <strong className="font-bold">⚠️ Environment Configuration Issue:</strong>
-          <span className="block sm:inline"> Missing required environment variables in production.</span>
-          <span className="block text-sm mt-1">Please configure environment variables in Vercel dashboard.</span>
+          <strong className="font-bold">⚠️ Problema de configuración del entorno:</strong>
+          <span className="block sm:inline"> Faltan variables de entorno obligatorias para producción.</span>
+          <span className="block text-sm mt-1">Configúrelas en el panel de Vercel y vuelva a desplegar la aplicación.</span>
         </div>
         <details className="cursor-pointer">
-          <summary className="text-sm underline">Show Details</summary>
+          <summary className="text-sm underline">Ver detalle</summary>
           <div className="mt-2 text-xs space-y-1">
             {Object.entries(env).map(([key, value]) => (
               <div key={key} className="flex justify-between">
                 <span className="font-mono">{key}:</span>
                 <span className={value ? "text-green-600" : "text-red-600"}>
-                  {value ? "✅ Set" : "❌ Missing"}
+                  {value ? "✅ Configurada" : "❌ Faltante"}
                 </span>
               </div>
             ))}

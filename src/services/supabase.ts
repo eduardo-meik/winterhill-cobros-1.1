@@ -72,13 +72,12 @@ export const signInWithGoogle = async () => {
     });
 
     if (error) {
-      toast.error(friendlyError(error, 'Error al iniciar sesión con Google.'));
       throw error;
     }
 
     return data;
   } catch (error) {
-    toast.error('Ocurrió un error inesperado. Por favor, intenta nuevamente.');
+    toast.error(friendlyError(error, 'No se pudo iniciar sesión con Google. Verifique su conexión e intente nuevamente, o use el inicio de sesión con correo y contraseña.'));
     throw error;
   }
 };
@@ -97,17 +96,17 @@ export const clearInvalidSession = async () => {
 
 // Add error handler function
 export const handleSupabaseError = (error: any) => {
-  if (error.message === 'Failed to fetch') {
-    toast.error('Error de conexión: Verifica tu conexión a internet');
+  if (error?.message === 'Failed to fetch') {
+    toast.error('No se pudo conectar con el servidor. Verifique su conexión a internet e intente nuevamente.');
     return;
   }
   
-  if (error.message?.includes('JWT') || error.message?.includes('Invalid Refresh Token')) {
-    toast.error('Sesión expirada. Reiniciando...');
+  if (error?.message?.includes('JWT') || error?.message?.includes('Invalid Refresh Token')) {
+    toast.error('Su sesión expiró. Vuelva a iniciar sesión para continuar.');
     clearInvalidSession();
     return;
   }
 
   if (import.meta.env.DEV) console.error('Supabase error:', error);
-  toast.error('Error del servidor. Por favor, intenta nuevamente');
+  toast.error(friendlyError(error, 'No se pudo completar la operación por un problema del servidor. Intente nuevamente en unos minutos.'));
 };

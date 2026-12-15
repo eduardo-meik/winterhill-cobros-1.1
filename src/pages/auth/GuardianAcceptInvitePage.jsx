@@ -29,8 +29,9 @@ export const GuardianAcceptInvitePage = () => {
         const { data, error } = await supabase.rpc('accept_guardian_invite', { p_token: token });
         if (error) {
           console.error('accept_guardian_invite error', error);
-          toast.error(friendlyError(error, 'No se pudo aceptar la invitación.'));
-          if (active) setStatus({ status: 'error', message: friendlyError(error, 'No se pudo aceptar la invitación.') });
+          const invitationError = friendlyError(error, 'No se pudo aceptar la invitación. Verifique que el enlace sea el más reciente e intente nuevamente; si persiste, solicite una nueva invitación.');
+          toast.error(invitationError);
+          if (active) setStatus({ status: 'error', message: invitationError });
           return;
         }
         if (active) setStatus(data);
@@ -90,7 +91,11 @@ export const GuardianAcceptInvitePage = () => {
         )}
         {token && user && (
           <div className="text-sm text-gray-700">
-            {submitting ? 'Procesando invitación…' : (status ? JSON.stringify(status) : 'Listo para procesar.')}
+            {submitting
+              ? 'Procesando invitación…'
+              : status
+                ? (status.message || (status.status === 'linked' ? 'Invitación aceptada correctamente.' : 'Invitación procesada.'))
+                : 'Listo para procesar.'}
           </div>
         )}
       </div>

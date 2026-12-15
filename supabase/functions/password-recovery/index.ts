@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: "Method Not Allowed" }), {
+    return new Response(JSON.stringify({ error: "Método no permitido. Use una solicitud POST." }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 405,
     });
@@ -28,14 +28,14 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     email = body.email;
     if (!email || typeof email !== 'string') {
-      return new Response(JSON.stringify({ error: "Email is required and must be a string" }), {
+      return new Response(JSON.stringify({ error: "Debe ingresar un correo electrónico válido." }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400,
       });
     }
   } catch (e) {
     console.error("Error parsing JSON body:", e);
-    return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
+    return new Response(JSON.stringify({ error: "Los datos enviados no son válidos. Recargue la página e intente nuevamente." }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 400,
     });
@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
 
   if (!supabaseUrl || !supabaseAnonKey || !siteUrl) {
     console.error("Missing environment variables: SUPABASE_URL, SUPABASE_ANON_KEY, or SITE_URL");
-    return new Response(JSON.stringify({ error: "Server configuration error" }), {
+    return new Response(JSON.stringify({ error: "El servicio de recuperación no está disponible en este momento. Intente más tarde o contacte a la administración." }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
     });
