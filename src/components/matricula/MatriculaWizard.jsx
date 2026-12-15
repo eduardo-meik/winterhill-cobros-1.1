@@ -432,6 +432,7 @@ export function MatriculaWizard() {
                 students={students}
                 prioritario={econ.prioritario}
                 assistedMode={assistedMode}
+                enrollmentCompleted={enrollment?.status === 'completed' || enrollment?.status === 'matriculado'}
                 paymentMethod={econ.paymentMethod}
                 descuentoPlanilla={econ.descuentoPlanilla}
                 guardian={guardian}

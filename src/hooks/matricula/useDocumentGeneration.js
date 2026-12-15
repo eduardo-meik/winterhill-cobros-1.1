@@ -594,10 +594,13 @@ export function useDocumentGeneration({
       console.error('Error finalizing enrollment:', error?.message || error);
       const rawMessage = error?.message || '';
       const isDuplicateFeeError = rawMessage.includes('unique_fee_student_guardian_quota') || rawMessage.includes('duplicate key value') || rawMessage.includes('ya existen cuotas');
+      const isAlreadyCompleted = rawMessage.includes('ENROLLMENT_COMPLETED');
       const isCourseError = rawMessage.includes('CURSO_INVALIDO') || rawMessage.includes('CURSO_FALTANTE') || rawMessage.includes('ALUMNO_EGRESADO');
       setFinalizeAlert({
         type: 'error',
-        message: isCourseError
+        message: isAlreadyCompleted
+          ? 'Esta matrícula ya fue finalizada; no es necesario volver a confirmarla. Revise el folio en la lista de matrículas y el contrato generado.'
+          : isCourseError
           ? friendlyError(error, 'El curso de matrícula no es válido. Revise "Curso para matrícula" en Datos Económicos y vuelva a intentarlo.')
           : isDuplicateFeeError
           ? 'No se pudo finalizar la matrícula porque ya existen cuotas generadas para este estudiante y apoderado. Verifique que no haya finalizado esta matrícula antes. Si el problema persiste, contacte a secretaría administrativa indicando el RUT del alumno y del apoderado.'

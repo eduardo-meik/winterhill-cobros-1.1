@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useDocumentGeneration } from './useDocumentGeneration';
 import { sendEmailViaFunction } from '../../services/email';
-import { approveEnrollmentPaymentPlans } from '../../services/matricula';
+import { approveEnrollmentPaymentPlans, finalizeEnrollmentConfirm } from '../../services/matricula';
 
 jest.mock('../../services/matricula', () => ({
   mergeHtmlDocuments: jest.fn((documents) => documents.join('')),
@@ -64,6 +64,24 @@ test('escapes guardian, student and folio data in enrollment emails', async () =
   expect(html).toContain('&lt;año&gt;');
   expect(html).toContain('&lt;folio&gt;');
   expect(html).not.toContain('<script>');
+});
+
+test('si la matrícula ya estaba finalizada avisa que no hace falta volver a confirmar', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  finalizeEnrollmentConfirm.mockRejectedValueOnce(new Error('ENROLLMENT_COMPLETED: enrollment enr is already completed'));
+  const { result } = renderHook(() => useDocumentGeneration({
+    guardian: { id: 'guardian', email: 'g@example.test' },
+    enrollment: { id: 'enr', year: 2027, meta: {} },
+    students: [{ id: 'student', whole_name: 'Alumno' }],
+    year: 2027,
+    studentEconomicMap: {},
+    availableYearCourses: [],
+    setEnrollment: jest.fn(),
+  }));
+
+  await act(async () => result.current.handleFinalizeConfirm());
+  expect(result.current.finalizeAlert?.message).toMatch(/ya fue finalizada/i);
+  console.error.mockRestore();
 });
 
 test('handlePrint permite imprimir contrato, pagaré o ambos', async () => {

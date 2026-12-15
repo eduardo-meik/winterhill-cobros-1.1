@@ -31,6 +31,7 @@ import { HtmlIframePreview } from '../../ui/HtmlIframePreview';
  * @param {Function} props.handleDownloadIndividualPDF - download single document
  * @param {Function} props.handleSendPagareEmail - email handler
  * @param {Function} props.handleFinalizePreview - finalize preview handler
+ * @param {boolean} props.enrollmentCompleted - matrícula ya finalizada (no se puede volver a confirmar)
  */
 export function PreviewStep({
   previewHtml,
@@ -41,6 +42,7 @@ export function PreviewStep({
   students,
   prioritario,
   assistedMode,
+  enrollmentCompleted,
   paymentMethod,
   descuentoPlanilla,
   guardian,
@@ -186,7 +188,7 @@ export function PreviewStep({
                   <Button variant="outline" onClick={() => { setStep(1); setPreviewHtml(''); setDocumentRecord(null); setFinalizeAlert(null); }} disabled={loading}>
                     ✏️ Editar Datos
                   </Button>
-                  {assistedMode && (
+                  {assistedMode && !enrollmentCompleted && (
                     <Button onClick={handleFinalizePreview} disabled={finalizing || students.length === 0} className="ml-auto bg-primary text-white">
                       {finalizing ? 'Preparando…' : 'Confirmar matrícula'}
                     </Button>
