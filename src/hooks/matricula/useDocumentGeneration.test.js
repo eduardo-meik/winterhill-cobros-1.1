@@ -201,6 +201,59 @@ test('handlePrint incluye el anexo prioritario cuando el alumno es prioritario',
   }
 });
 
+test('familia mixta: el bundle incluye el pagaré del hermano y el anexo prioritario', async () => {
+  jest.useFakeTimers();
+  const print = jest.fn();
+  const write = jest.fn();
+  const openSpy = jest.spyOn(window, 'open').mockReturnValue({
+    document: { open: jest.fn(), write, close: jest.fn() },
+    focus: jest.fn(),
+    print,
+  });
+
+  try {
+    const { result } = renderHook(() => useDocumentGeneration({
+      guardian: { id: 'guardian' },
+      enrollment: { id: 'enrollment', year: 2027, meta: {} },
+      students: [],
+      year: 2027,
+      economic: {},
+      studentEconomicMap: {},
+      availableYearCourses: [],
+      prioritario: true,
+      allPrioritario: false,
+      paymentMethod: {},
+      descuentoInfo: {},
+      debtInfo: { total: 0, items: [] },
+      setEnrollment: jest.fn(),
+      setLoading: jest.fn(),
+      setStep: jest.fn(),
+      navigate: jest.fn(),
+    }));
+
+    act(() => {
+      result.current.setPreviewHtml('<html>CONTRATO</html>');
+      result.current.setPreviewParts({
+        contractHtml: '<html>CONTRATO</html>',
+        pagareHtml: '<html>PAGARE</html>',
+        descuentoHtml: null,
+        prioritarioHtml: '<html>ANEXO_PRIORITARIO</html>',
+        excluded: {},
+        selected: 'contract',
+      });
+    });
+
+    await act(async () => result.current.handlePrint('all'));
+    const bundle = write.mock.calls.map(call => call[0]).join('');
+    expect(bundle).toContain('CONTRATO');
+    expect(bundle).toContain('PAGARE');
+    expect(bundle).toContain('ANEXO_PRIORITARIO');
+  } finally {
+    openSpy.mockRestore();
+    jest.useRealTimers();
+  }
+});
+
 test('un alumno prioritario queda sin cuotas y el hermano mantiene su plan', async () => {
   const { result } = renderHook(() => useDocumentGeneration({
     guardian: { id: 'guardian' },

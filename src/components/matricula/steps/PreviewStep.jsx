@@ -13,7 +13,8 @@ import { HtmlIframePreview } from '../../ui/HtmlIframePreview';
  * @param {Object|null} props.documentRecord - document record from DB
  * @param {boolean} props.loading - loading state
  * @param {Array} props.students - enrolled students
- * @param {boolean} props.prioritario - global prioritario flag
+ * @param {boolean} props.prioritario - algún alumno prioritario (anexo PRIORITARIO)
+ * @param {boolean} props.allPrioritario - todos los alumnos prioritarios (sin anexos de pago)
  * @param {boolean} props.assistedMode - staff assisted mode
  * @param {Object} props.paymentMethod - payment method flags
  * @param {boolean} props.descuentoPlanilla - descuento por planilla
@@ -41,6 +42,7 @@ export function PreviewStep({
   loading,
   students,
   prioritario,
+  allPrioritario = prioritario,
   assistedMode,
   enrollmentCompleted,
   paymentMethod,
@@ -104,7 +106,7 @@ export function PreviewStep({
                 >
                   Contrato de Prestación
                 </button>
-                {previewParts.pagareHtml && !prioritario && (
+                {previewParts.pagareHtml && !allPrioritario && (
                   <button
                     type="button"
                     className={`px-2 py-1 rounded border text-xs ${previewParts.selected === 'pagare' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700'}`}
@@ -114,7 +116,7 @@ export function PreviewStep({
                     Pagaré
                   </button>
                 )}
-                {previewParts.descuentoHtml && !prioritario && (
+                {previewParts.descuentoHtml && !allPrioritario && (
                   <button
                     type="button"
                     className={`px-2 py-1 rounded border text-xs ${previewParts.selected === 'descuento' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700'}`}
@@ -173,14 +175,14 @@ export function PreviewStep({
                     📥 Descargar Todo (Bundle)
                   </Button>
                   <Button variant="outline" onClick={() => handlePrint('contract')} disabled={loading}>🖨️ Imprimir Contrato</Button>
-                  {previewParts.pagareHtml && !prioritario && (
+                  {previewParts.pagareHtml && !allPrioritario && (
                     <Button variant="outline" onClick={() => handlePrint('pagare')} disabled={loading}>🖨️ Imprimir Pagaré</Button>
                   )}
                   {previewParts.prioritarioHtml && prioritario && (
                     <Button variant="outline" onClick={() => handlePrint('prioritario')} disabled={loading}>🖨️ Imprimir Anexo Prioritario</Button>
                   )}
                   <Button variant="outline" onClick={() => handlePrint('all')} disabled={loading}>
-                    🖨️ Imprimir {((previewParts.pagareHtml && !prioritario) || (previewParts.prioritarioHtml && prioritario)) ? 'Ambos' : 'Todo'}
+                    🖨️ Imprimir {((previewParts.pagareHtml && !allPrioritario) || (previewParts.prioritarioHtml && prioritario)) ? 'Ambos' : 'Todo'}
                   </Button>
                   <Button variant="outline" onClick={handleSendPagareEmail} disabled={loading || sendingPagare || !guardian?.email} title={!guardian?.email ? 'Apoderado sin email' : ''}>
                     {sendingPagare ? 'Enviando…' : 'Enviar por correo'}
@@ -199,10 +201,10 @@ export function PreviewStep({
                 <div className="flex gap-2 items-center pt-2 border-t border-blue-200 dark:border-blue-700">
                   <span className="text-xs text-blue-700 dark:text-blue-300 font-medium">Descargas individuales:</span>
                   <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('contract')} disabled={loading}>📄 Contrato</Button>
-                  {!prioritario && paymentMethod.pagare && (
+                  {!allPrioritario && paymentMethod.pagare && (
                     <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('pagare')} disabled={loading}>📜 Pagaré</Button>
                   )}
-                  {!prioritario && descuentoPlanilla && (
+                  {!allPrioritario && descuentoPlanilla && (
                     <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('descuento')} disabled={loading}>🎁 Anexo Descuento</Button>
                   )}
                   {prioritario && previewParts.prioritarioHtml && (
@@ -233,7 +235,7 @@ export function PreviewStep({
                     />
                     <span>Contrato</span>
                   </label>
-                  {previewParts.pagareHtml && !prioritario && (
+                  {previewParts.pagareHtml && !allPrioritario && (
                     <label className="flex items-center gap-1 text-[11px]">
                       <input
                         type="checkbox"
@@ -254,7 +256,7 @@ export function PreviewStep({
                       <span>Pagaré</span>
                     </label>
                   )}
-                  {previewParts.descuentoHtml && !prioritario && (
+                  {previewParts.descuentoHtml && !allPrioritario && (
                     <label className="flex items-center gap-1 text-[11px]">
                       <input
                         type="checkbox"

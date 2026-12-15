@@ -946,6 +946,13 @@ export function buildPrestacionPayload(opts: {
   };
   paymentPlan?: EnrollmentPaymentPlan | null;
   paymentMethod?: PaymentMethodFlags;
+  perStudentEconomic?: Array<{
+    student_id: string;
+    colegiatura_anual?: number;
+    porcentaje_descuento?: number;
+    monto_total_descuento?: number;
+    monto_neto_anual?: number;
+  }>;
   cheques?: Array<{ numero_cuota?: number; numero_serie?: string; banco?: string; fecha_emision?: string; monto?: number; notas?: string; }>;
   descuento?: {
     porcentaje?: number;
@@ -953,7 +960,7 @@ export function buildPrestacionPayload(opts: {
     condiciones?: string;
   } | null;
 }): PrestacionPayload {
-  const { guardian, year, students, economic, paymentPlan, cheques } = opts;
+  const { guardian, year, students, economic, cheques } = opts;
 
   const prioritarioStudents = students.filter(s => s.prioritario === true);
   const hayPrioritarios = prioritarioStudents.length > 0;
@@ -1404,7 +1411,7 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
   if (!enrollment?.id || !guardian) return;
 
   // Extract flags
-  const prioritario: boolean = !!meta?.prioritario;
+  const prioritarioGlobal: boolean = !!meta?.prioritario;
   const descuentoPlanilla: boolean = !!meta?.forma_pago_descuento_planilla;
   const pagaréSeleccionado: boolean = !!meta?.forma_pago_pagare;
   const chequesSeleccionados: boolean = !!meta?.forma_pago_cheques;
@@ -1413,22 +1420,76 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
   // Debt presence (only generate PAGARE_DEUDA if meaningful total > 0)
   const debtTotal = Math.max(0, Math.round(Number(ctx.debtTotal) || 0));
 
+  // Condición de prioritario por alumno: manda su ficha económica; si no tiene, cae al flag global.
+  const perStudentEcon: Record<string, any> = (meta?.per_student_economic && typeof meta.per_student_economic === 'object')
+    ? meta.per_student_economic
+    : {};
+  const studentsForDocs = students.map((s) => {
+    const econ = perStudentEcon[s.id];
+    return { ...s, prioritario: econ ? econ.prioritario === true : prioritarioGlobal };
+  });
+  const prioritarioAny = studentsForDocs.some((s) => s.prioritario === true);
+  const todosPrioritarios = studentsForDocs.length > 0 && studentsForDocs.every((s) => s.prioritario === true);
+
+  // Totales por alumno, igual que _buildPayload del wizard: el meta de nivel superior
+  // puede estar en 0 aunque cada alumno tenga sus montos en per_student_economic.
+  const defaultEcon = {
+    monto_matricula: meta?.monto_matricula,
+    colegiatura_anual: meta?.colegiatura_anual,
+    cantidad_cuotas: meta?.cantidad_cuotas,
+    monto_cuota: meta?.monto_cuota,
+    dia_vencimiento: meta?.dia_vencimiento,
+    porcentaje_descuento: porcentaje_descuento,
+    monto_total_descuento: meta?.monto_total_descuento,
+  };
+  const descuentoMetaPorcentaje = Number(porcentaje_descuento) || 0;
+  let totalMatricula = 0;
+  let totalColegiatura = 0;
+  let totalDescuento = 0;
+  let maxCuotas = 0;
+  let diaVencimiento = 5;
+  let foundFirstDia = false;
+  const perStudentEconomic = studentsForDocs.map((s) => {
+    const econ = perStudentEcon[s.id] || defaultEcon;
+    const esPrioritario = s.prioritario === true;
+    const colegAnual = esPrioritario ? 0 : Number(econ.colegiatura_anual ?? meta?.colegiatura_anual) || 0;
+    const porcentajeDescAlumno = typeof econ.porcentaje_descuento === 'number' ? econ.porcentaje_descuento : descuentoMetaPorcentaje;
+    const montoTotalDescAlumno = colegAnual > 0 && porcentajeDescAlumno > 0 ? Math.round(colegAnual * (porcentajeDescAlumno / 100)) : 0;
+    if (!esPrioritario) {
+      totalMatricula += Number(econ.monto_matricula) || 0;
+      totalColegiatura += Number(econ.colegiatura_anual) || 0;
+      totalDescuento += Number(econ.monto_total_descuento) || 0;
+      const cuotas = Number(econ.cantidad_cuotas) || 0;
+      if (cuotas > maxCuotas) maxCuotas = cuotas;
+      if (!foundFirstDia && econ.dia_vencimiento) {
+        diaVencimiento = Number(econ.dia_vencimiento) || 5;
+        foundFirstDia = true;
+      }
+    }
+    return {
+      student_id: s.id,
+      colegiatura_anual: colegAnual,
+      porcentaje_descuento: porcentajeDescAlumno,
+      monto_total_descuento: montoTotalDescAlumno,
+      monto_neto_anual: Math.max(0, colegAnual - montoTotalDescAlumno),
+    };
+  });
+  const totalNeto = Math.max(0, totalColegiatura - totalDescuento);
+  const economic = {
+    monto_matricula: totalMatricula || undefined,
+    colegiatura_anual: totalColegiatura || undefined,
+    cantidad_cuotas: maxCuotas || undefined,
+    monto_cuota: maxCuotas > 0 ? Math.round(totalNeto / maxCuotas) : undefined,
+    dia_vencimiento: diaVencimiento || undefined,
+  };
+
   // Compute plan (centralized rules & precedence)
   const plan = computeEnrollmentDocumentPlan({
-    prioritario,
+    prioritario: prioritarioAny,
     descuentoPlanilla,
     paymentMethod: { cheques: chequesSeleccionados, pagare: pagaréSeleccionado },
     debtTotal,
   });
-
-  // Build economic data for prestacion payload
-  const economic = {
-    monto_matricula: Number(meta?.monto_matricula) || undefined,
-    colegiatura_anual: Number(meta?.colegiatura_anual) || undefined,
-    cantidad_cuotas: Number(meta?.cantidad_cuotas) || undefined,
-    monto_cuota: Number(meta?.monto_cuota) || undefined,
-    dia_vencimiento: Number(meta?.dia_vencimiento) || undefined,
-  };
 
   // Payment method flags for payload
   const paymentMethod = {
@@ -1443,29 +1504,23 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
   const chequesArr = Array.isArray(meta?.cheques_detalle) ? meta.cheques_detalle : undefined;
 
   // Descuento info
-  const descuento = (descuentoPlanilla && !prioritario) ? {
-    porcentaje: porcentaje_descuento || 0,
+  const descuento = (!todosPrioritarios && descuentoMetaPorcentaje > 0) ? {
+    porcentaje: descuentoMetaPorcentaje,
     motivo: meta?.descuento_motivo || '',
     condiciones: meta?.descuento_condiciones || ''
   } : null;
 
-  // Condición de prioritario por alumno (vive en meta.per_student_economic)
-  const perStudentEcon = meta?.per_student_economic || {};
-  const studentsForDocs = students.map((s) => {
-    const econ = perStudentEcon?.[s.id];
-    return { ...s, prioritario: econ ? econ.prioritario === true : prioritario };
-  });
-
-  // Build base payload
+  // Build base payload (buildPrestacionPayload decide por alumno: exención o montos)
   const prestacionPayload = buildPrestacionPayload({
     guardian,
     year: enrollment.year,
     students: studentsForDocs,
-    economic: prioritario ? undefined : economic, // if prioritario we can still pass economic but optionally omit
+    economic,
     paymentPlan: (meta?.payment_plan || null) as any,
-    paymentMethod: prioritario ? undefined : paymentMethod,
-    cheques: (!prioritario && chequesSeleccionados && Array.isArray(chequesArr)) ? chequesArr : undefined,
+    paymentMethod,
+    cheques: (chequesSeleccionados && Array.isArray(chequesArr)) ? chequesArr : undefined,
     descuento,
+    perStudentEconomic,
   });
 
   // Determine annex inside prestacion (we only embed 'descuento' or 'pagare').
@@ -1539,6 +1594,7 @@ async function upsertEnrollmentDocument(params: {
       .select('id, status, content_hash')
       .eq('enrollment_id', enrollmentId)
       .eq('type', type)
+      .order('updated_at', { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error) {

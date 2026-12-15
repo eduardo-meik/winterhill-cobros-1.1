@@ -64,7 +64,8 @@ function samePlans(a, b) {
  * @param {Object} deps.paymentMethod - payment method flags
  * @param {boolean} deps.descuentoPlanilla - descuento por planilla flag
  * @param {Object} deps.descuentoInfo - descuento info { porcentaje, motivo, condiciones }
- * @param {boolean} deps.prioritario - global prioritario flag
+ * @param {boolean} deps.prioritario - algún alumno prioritario (anexo PRIORITARIO)
+ * @param {boolean} deps.allPrioritario - todos los alumnos prioritarios (sin anexos de pago)
  * @param {Array} deps.cheques - cheques data
  * @param {Object|null} deps.paymentPlan - current payment plan
  * @param {Array} deps.availableYearCourses - courses for year
@@ -90,6 +91,7 @@ export function useDocumentGeneration({
   descuentoPlanilla,
   descuentoInfo,
   prioritario,
+  allPrioritario = prioritario,
   cheques,
   paymentPlan,
   availableYearCourses,
@@ -246,7 +248,7 @@ export function useDocumentGeneration({
       prestacionPayload.folio_number = assignedFolio;
     }
 
-    const annex = prioritario ? null : descuentoPlanilla ? 'descuento' : paymentMethod.pagare ? 'pagare' : null;
+    const annex = allPrioritario ? null : descuentoPlanilla ? 'descuento' : paymentMethod.pagare ? 'pagare' : null;
     const html = renderPrestacionWithAnnex(prestacionPayload, { annex });
 
     setPreviewHtml(html);
@@ -254,8 +256,8 @@ export function useDocumentGeneration({
     // Build separate HTML parts for per-document preview
     try {
       const contractOnlyHtml = renderSingleDocument(prestacionPayload, 'contract');
-      const pagareHtml = !prioritario && paymentMethod.pagare ? renderSingleDocument(prestacionPayload, 'pagare') : null;
-      const descuentoHtml = !prioritario && descuentoPlanilla ? renderSingleDocument(prestacionPayload, 'descuento') : null;
+      const pagareHtml = !allPrioritario && paymentMethod.pagare ? renderSingleDocument(prestacionPayload, 'pagare') : null;
+      const descuentoHtml = !allPrioritario && descuentoPlanilla ? renderSingleDocument(prestacionPayload, 'descuento') : null;
       const prioritarioHtml = prioritario ? renderSingleDocument(prestacionPayload, 'prioritario') : null;
       setPreviewParts({
         contractHtml: contractOnlyHtml,
@@ -310,7 +312,7 @@ export function useDocumentGeneration({
       setStep(2);
       toast.success('Vista previa del Contrato de Prestación generada. Revise el documento antes de descargar.');
     }
-  }, [guardian, enrollment, _buildPayload, prioritario, descuentoPlanilla, paymentMethod, cheques, user, setLoading, setStep]);
+  }, [guardian, enrollment, _buildPayload, prioritario, allPrioritario, descuentoPlanilla, paymentMethod, cheques, user, setLoading, setStep]);
 
   // ---------- BUNDLE ----------
 
@@ -318,13 +320,13 @@ export function useDocumentGeneration({
     if (!previewParts) return previewHtml;
     const parts = [];
     if (!previewParts.excluded?.contract && previewParts.contractHtml) parts.push(previewParts.contractHtml);
-    if (!prioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
-    if (!prioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
+    if (!allPrioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
+    if (!allPrioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
     if (prioritario && previewParts.prioritarioHtml && !previewParts.excluded?.prioritario) parts.push(previewParts.prioritarioHtml);
     if (parts.length === 0 && previewParts.contractHtml) parts.push(previewParts.contractHtml);
     if (parts.length === 0) return previewHtml;
     return parts.length === 1 ? parts[0] : mergeHtmlDocuments(parts);
-  }, [previewHtml, previewParts, prioritario]);
+  }, [previewHtml, previewParts, prioritario, allPrioritario]);
 
   // ---------- DOWNLOAD PDF ----------
 

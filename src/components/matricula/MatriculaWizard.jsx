@@ -147,6 +147,7 @@ export function MatriculaWizard() {
     descuentoPlanilla: econ.descuentoPlanilla,
     descuentoInfo: econ.descuentoInfo,
     prioritario: econ.prioritario,
+    allPrioritario: econ.allPrioritario,
     cheques: econ.cheques,
     paymentPlan: econ.paymentPlan,
     availableYearCourses,
@@ -431,6 +432,7 @@ export function MatriculaWizard() {
                 loading={loading}
                 students={students}
                 prioritario={econ.prioritario}
+                allPrioritario={econ.allPrioritario}
                 assistedMode={assistedMode}
                 enrollmentCompleted={enrollment?.status === 'completed' || enrollment?.status === 'matriculado'}
                 paymentMethod={econ.paymentMethod}
