@@ -84,6 +84,30 @@ test('si la matrícula ya estaba finalizada avisa que no hace falta volver a con
   console.error.mockRestore();
 });
 
+test('avisa cuando el alumno ya tiene otra matrícula completada del mismo año', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  finalizeEnrollmentConfirm.mockRejectedValueOnce(new Error(
+    'ALUMNO_YA_MATRICULADO: el estudiante FACUNDO AQUEVEQUE SOLANO (RUN 27.126.104-7) ya tiene la matricula 2027 completada con Maria Paz Solano Peñaranda (folio ENR-2027-20261214115205-3cfe4cbc)'
+  ));
+  const { result } = renderHook(() => useDocumentGeneration({
+    guardian: { id: 'guardian', email: 'g@example.test' },
+    enrollment: { id: 'enr', year: 2027, meta: {} },
+    students: [{ id: 'student', whole_name: 'FACUNDO AQUEVEQUE SOLANO' }],
+    year: 2027,
+    studentEconomicMap: {},
+    availableYearCourses: [],
+    setEnrollment: jest.fn(),
+  }));
+
+  await act(async () => result.current.handleFinalizeConfirm());
+
+  const message = result.current.finalizeAlert?.message || '';
+  expect(message).toContain('No se puede finalizar la matrícula');
+  expect(message).toContain('FACUNDO AQUEVEQUE SOLANO');
+  expect(message).toContain('ENR-2027-20261214115205-3cfe4cbc');
+  console.error.mockRestore();
+});
+
 test('handlePrint permite imprimir contrato, pagaré o ambos', async () => {
   jest.useFakeTimers();
   const print = jest.fn();

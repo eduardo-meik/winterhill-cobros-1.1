@@ -183,6 +183,7 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
     if (!guardian) return;
     const { data, error } = await supabase.rpc('list_guardian_students', {
       p_guardian_id: guardian.id,
+      p_year: year ?? null,
     });
     if (error) {
       console.error('loadAssociatedStudents error:', error?.message || error);
@@ -198,9 +199,12 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
       curso: row.curso_id || undefined,
       curso_nombre: row.curso_nombre || undefined,
       estado_std: row.estado_std || null,
+      other_enrollment_id: row.other_enrollment_id || null,
+      other_enrollment_folio: row.other_enrollment_folio || null,
+      other_guardian_name: row.other_guardian_name || null,
     }));
     setAllMyStudents(list);
-  }, [guardian]);
+  }, [guardian, year]);
 
   useEffect(() => {
     loadAssociatedStudents();
@@ -218,6 +222,11 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
   // Add/remove student handlers
   const handleAddStudent = async (studentId) => {
     if (!enrollment) return;
+    const alreadyEnrolled = (allMyStudents || []).find(st => st.id === studentId && st.other_enrollment_id);
+    if (alreadyEnrolled) {
+      toast.error(`${alreadyEnrolled.whole_name || 'El alumno'} ya tiene matrícula ${year} con ${alreadyEnrolled.other_guardian_name || 'otro apoderado'}${alreadyEnrolled.other_enrollment_folio ? ` (folio ${alreadyEnrolled.other_enrollment_folio})` : ''}.`);
+      return;
+    }
     await addStudentToEnrollment(enrollment.id, studentId);
     reloadEnrollmentStudents();
   };

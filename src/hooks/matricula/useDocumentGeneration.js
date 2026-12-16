@@ -599,9 +599,12 @@ export function useDocumentGeneration({
       const isDuplicateFeeError = rawMessage.includes('unique_fee_student_guardian_quota') || rawMessage.includes('duplicate key value') || rawMessage.includes('ya existen cuotas');
       const isAlreadyCompleted = rawMessage.includes('ENROLLMENT_COMPLETED');
       const isCourseError = rawMessage.includes('CURSO_INVALIDO') || rawMessage.includes('CURSO_FALTANTE') || rawMessage.includes('ALUMNO_EGRESADO');
+      const alreadyEnrolledDetail = (rawMessage.match(/ALUMNO_YA_MATRICULADO:\s*(.+)$/i) || [])[1];
       setFinalizeAlert({
         type: 'error',
-        message: isAlreadyCompleted
+        message: alreadyEnrolledDetail
+          ? `No se puede finalizar la matrícula: ${alreadyEnrolledDetail}. El alumno debe quedar en una sola matrícula del año.`
+          : isAlreadyCompleted
           ? 'Esta matrícula ya fue finalizada; no es necesario volver a confirmarla. Revise el folio en la lista de matrículas y el contrato generado.'
           : isCourseError
           ? friendlyError(error, 'El curso de matrícula no es válido. Revise "Curso para matrícula" en Datos Económicos y vuelva a intentarlo.')

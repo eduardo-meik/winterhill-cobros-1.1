@@ -59,6 +59,7 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/CURSO_INVALIDO/i, 'El curso elegido no corresponde al año de matrícula. Revise "Curso para matrícula" en Datos Económicos.'],
   [/CURSO_FALTANTE/i, 'Falta seleccionar el curso de matrícula para uno o más alumnos. Complete "Curso para matrícula" en Datos Económicos.'],
   [/ALUMNO_EGRESADO/i, 'Uno de los alumnos egresó de 4° Medio y no puede matricularse. Revise el estudiante antes de continuar.'],
+  [/ALUMNO_YA_MATRICULADO/i, 'Uno de los alumnos ya tiene otra matrícula completada para este año. El alumno debe quedar en una sola matrícula.'],
   [/PARAMETROS_INVALIDOS/i, 'Faltan datos obligatorios para realizar la acción. Recargue la página e intente nuevamente.'],
 ];
 

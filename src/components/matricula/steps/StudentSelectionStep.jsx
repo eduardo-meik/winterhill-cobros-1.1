@@ -112,9 +112,21 @@ export function StudentSelectionStep({
                             .filter(Boolean).join(' · ')}
                         </span>
                       )}
+                      {st.other_enrollment_id && (
+                        <span role="alert" className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                          Ya matriculado en {year} con {st.other_guardian_name || 'otro apoderado'}
+                          {st.other_enrollment_folio ? ` (folio ${st.other_enrollment_folio})` : ''}
+                        </span>
+                      )}
                     </div>
-                    <Button variant="outline" size="xs" onClick={() => handleAddStudent(st.id)}>
-                      Agregar
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => handleAddStudent(st.id)}
+                      disabled={Boolean(st.other_enrollment_id)}
+                      title={st.other_enrollment_id ? `Ya tiene matrícula ${year} con otro apoderado` : undefined}
+                    >
+                      {st.other_enrollment_id ? 'Ya matriculado' : 'Agregar'}
                     </Button>
                   </li>
                 );

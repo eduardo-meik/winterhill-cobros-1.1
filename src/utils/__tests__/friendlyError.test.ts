@@ -26,6 +26,7 @@ describe('friendlyError', () => {
     expect(friendlyError('PLAN_MISSING: enrollment has no approved payment plan')).toContain('plan de pagos aprobado');
     expect(friendlyError('CURSO_FALTANTE: missing course')).toContain('curso de matrícula');
     expect(friendlyError('MISSING_RELATION: student is not linked')).toContain('vincular al estudiante');
+    expect(friendlyError('ALUMNO_YA_MATRICULADO: el estudiante X (RUN 1-9) ya tiene la matricula 2027 completada con Y (folio ENR-1)')).toContain('una sola matrícula');
   });
 
   it('conserva los mensajes que ya están en español', () => {

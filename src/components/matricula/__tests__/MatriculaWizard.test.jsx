@@ -214,4 +214,57 @@ describe('MatriculaWizard assisted modals', () => {
 
     expect(screen.getByRole('button', { name: 'Registrar estudiante' })).toBeInTheDocument();
   });
+
+  test('marca al alumno ya matriculado con otro apoderado y bloquea Agregar', async () => {
+    localStorage.setItem('winterhill_academic_year', '2027');
+    mockUseLocation.mockReturnValue({
+      state: {
+        guardianSnapshot: {
+          id: 'guardian-1',
+          first_name: 'Jorge',
+          last_name: 'Aqueveque',
+          run: '14.460.416-4',
+          email: 'jorge@example.com',
+        },
+      },
+    });
+    const { supabase } = jest.requireMock('../../../services/supabase');
+    const baseRpc = supabase.rpc.getMockImplementation();
+    supabase.rpc.mockImplementation(async (name, args) => {
+      if (name === 'list_guardian_students') {
+        return {
+          data: [{
+            student_id: 'student-1',
+            whole_name: 'FACUNDO AQUEVEQUE SOLANO',
+            run: '27.126.104-7',
+            curso_id: null,
+            curso_nombre: '2° BASICO A',
+            estado_std: 'ACTIVO',
+            other_enrollment_id: 'enr-other',
+            other_enrollment_folio: 'ENR-2027-20261214115205-3cfe4cbc',
+            other_guardian_name: 'Maria Paz Solano Peñaranda',
+          }],
+          error: null,
+        };
+      }
+      return baseRpc(name, args);
+    });
+
+    try {
+      renderWizard();
+      const start = await screen.findByRole('button', { name: /Iniciar Nueva Matrícula/ });
+      start.click();
+
+      await waitFor(() => {
+        expect(screen.getByText('Mis Alumnos Asociados')).toBeInTheDocument();
+      });
+
+      expect(await screen.findByText(/Ya matriculado en 2027 con Maria Paz Solano Peñaranda/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ya matriculado' })).toBeDisabled();
+      expect(supabase.rpc).toHaveBeenCalledWith('list_guardian_students', { p_guardian_id: 'guardian-1', p_year: 2027 });
+    } finally {
+      supabase.rpc.mockImplementation(baseRpc);
+      localStorage.clear();
+    }
+  });
 });
