@@ -1850,9 +1850,10 @@ export function renderTemplate(raw: string, payload: Record<string, any>): strin
 }
 
 // 7b. Debt helpers and payload builder
-export async function getGuardianOutstandingDebt(guardianId: string): Promise<{ total: number; items: any[] } | null> {
+// year = año que se está matriculando: sus cuotas son el plan del wizard, no deuda previa.
+export async function getGuardianOutstandingDebt(guardianId: string, year?: number): Promise<{ total: number; items: any[] } | null> {
   try {
-    const { data, error } = await supabase.rpc('get_guardian_outstanding_debt', { guardian_id: guardianId });
+    const { data, error } = await supabase.rpc('get_guardian_outstanding_debt', { guardian_id: guardianId, p_year: year ?? null });
     if (error) {
       console.warn('[debt] RPC get_guardian_outstanding_debt error, fallback to 0', error);
       return { total: 0, items: [] };
@@ -1877,14 +1878,14 @@ try {
     _missingDebtRpc = window.localStorage.getItem('wh_missing_debt_rpc') === '1';
   }
 } catch {}
-export async function fetchGuardianDebtDetailed(guardianId: string): Promise<{ total: number; items: Array<{
+export async function fetchGuardianDebtDetailed(guardianId: string, year?: number): Promise<{ total: number; items: Array<{
   id: string; student_id: string; student_name?: string | null; guardian_id: string | null; amount: number; due_date: string; status: string; year_academico: number | null; numero_cuota: number | null; }>; source: 'rpc' | 'fallback'; }> {
   try {
     // Try RPC first
   // If RPC returns structured data, use it directly; otherwise fallback
     if (!_missingDebtRpc) {
       try {
-        const { data, error } = await supabase.rpc('get_guardian_outstanding_debt', { guardian_id: guardianId });
+        const { data, error } = await supabase.rpc('get_guardian_outstanding_debt', { guardian_id: guardianId, p_year: year ?? null });
         if (error) {
           const msg = (error as any).message?.toLowerCase() || '';
           if (msg.includes('not found') || msg.includes('404')) {
@@ -1951,7 +1952,13 @@ export async function fetchGuardianDebtDetailed(guardianId: string): Promise<{ t
       byStudents = (studentFees || []).filter(f => !directMap[f.id]); // avoid duplicates
     }
 
-    const all = [...Object.values(directMap), ...byStudents];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const sameRuleAsRpc = (f: any) => {
+      const feeYear = f.year_academico ?? (f.due_date ? Number(String(f.due_date).slice(0, 4)) : null);
+      if (year != null && feeYear === year) return false;
+      return !(f.due_date && String(f.due_date) > todayIso);
+    };
+    const all = [...Object.values(directMap), ...byStudents].filter(sameRuleAsRpc);
     const items = all.map(f => ({
       id: f.id,
       student_id: f.student_id,

@@ -90,7 +90,7 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
             // Load outstanding debt
             try {
               setDebtLoading(true);
-              const debt = await getGuardianOutstandingDebt(g.id);
+              const debt = await getGuardianOutstandingDebt(g.id, year);
               if (debt) {
                 setDebtInfo({ total: debt.total || 0, items: debt.items || [] });
               }
@@ -145,7 +145,7 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
     try {
       try {
         setDebtLoading(true);
-        const debt = await getGuardianOutstandingDebt(guardian.id);
+        const debt = await getGuardianOutstandingDebt(guardian.id, year);
         setDebtInfo({ total: debt?.total || 0, items: debt?.items || [] });
       } finally {
         setDebtLoading(false);
@@ -173,7 +173,7 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
     } finally {
       setRefreshingState(false);
     }
-  }, [guardian?.id, enrollment?.id]);
+  }, [guardian?.id, enrollment?.id, year]);
 
   // Load associated students via student_guardian.
   // Uses an RPC because `students` RLS only allows staff or the row owner, which
