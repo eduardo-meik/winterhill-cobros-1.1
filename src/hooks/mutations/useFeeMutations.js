@@ -47,9 +47,9 @@ export function useFeeMutations() {
       }
     },
     onSuccess: (_result, variables) => {
-      // La recarga completa de Aranceles tarda decenas de segundos: el cambio se
-      // refleja al instante en la lista y la invalidación solo reconcilia después.
-      queryClient.setQueryData(['payments-fees'], (fees) =>
+      // La recarga de Aranceles tarda segundos: el cambio se refleja al instante
+      // en la lista (de cualquier año en caché) y la invalidación solo reconcilia después.
+      queryClient.setQueriesData({ queryKey: ['payments-fees'] }, (fees) =>
         Array.isArray(fees)
           ? fees.map((fee) => (fee.id === variables.id ? { ...fee, ...variables.data } : fee))
           : fees,
@@ -67,7 +67,7 @@ export function useFeeMutations() {
       if (error) throw error;
     },
     onSuccess: (_result, id) => {
-      queryClient.setQueryData(['payments-fees'], (fees) =>
+      queryClient.setQueriesData({ queryKey: ['payments-fees'] }, (fees) =>
         Array.isArray(fees) ? fees.filter((fee) => fee.id !== id) : fees,
       );
     },

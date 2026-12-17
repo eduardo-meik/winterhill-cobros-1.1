@@ -4,6 +4,7 @@ const mockUseQuery = jest.fn(options => options.queryFn());
 const mockRange = jest.fn();
 const mockOrder = jest.fn();
 const mockSelect = jest.fn();
+const mockEq = jest.fn();
 const mockFrom = jest.fn();
 
 jest.mock('@tanstack/react-query', () => ({
@@ -17,65 +18,107 @@ jest.mock('../../services/supabase', () => ({
 describe('usePaymentsFeesQuery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    const builder = { select: mockSelect, order: mockOrder, range: mockRange };
+    const builder = { select: mockSelect, eq: mockEq, order: mockOrder, range: mockRange };
     mockFrom.mockReturnValue(builder);
     mockSelect.mockReturnValue(builder);
+    mockEq.mockReturnValue(builder);
     mockOrder.mockReturnValue(builder);
   });
 
-  it('loads every row even when the server caps pages below the requested size', async () => {
+  it('pide solo el año seleccionado, el total una vez y el resto de páginas en paralelo', async () => {
     const fees = Array.from({ length: 2501 }, (_, i) => ({ id: String(i) }));
-    mockRange.mockImplementation((start, end) => Promise.resolve({
-      data: fees.slice(start, Math.min(end + 1, start + 1000)),
-      count: fees.length,
-      error: null,
-    }));
+    const pending = {};
+    mockRange.mockImplementation((start, end) => {
+      if (start === 0) {
+        return Promise.resolve({
+          data: fees.slice(0, Math.min(end + 1, 1000)),
+          count: fees.length,
+          error: null,
+        });
+      }
+      // Las páginas siguientes quedan pendientes hasta que el test lo decide.
+      return new Promise((resolve) => {
+        pending[start] = () => resolve({
+          data: fees.slice(start, Math.min(end + 1, start + 1000)),
+          count: null,
+          error: null,
+        });
+      });
+    });
 
-    await expect(usePaymentsFeesQuery()).resolves.toEqual(fees);
+    const promise = usePaymentsFeesQuery(2026);
+
+    // Ambas páginas siguientes se pidieron antes de que la primera termine.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(Object.keys(pending).map(Number).sort()).toEqual([1000, 2000]);
+
+    pending[1000]();
+    pending[2000]();
+    await expect(promise).resolves.toEqual(fees);
+
+    expect(mockEq).toHaveBeenCalledWith('year_academico', 2026);
+    expect(mockUseQuery.mock.calls[0][0].queryKey).toEqual(['payments-fees', 2026]);
     expect(mockRange.mock.calls).toEqual([[0, 1999], [1000, 2999], [2000, 3999]]);
-    expect(mockSelect.mock.calls[0][1]).toEqual({ count: 'exact' });
     expect(mockOrder.mock.calls.map(call => call[0])).toEqual([
       'created_at', 'id', 'created_at', 'id', 'created_at', 'id',
     ]);
+    // El count exacto solo se pide en la página 1.
+    expect(mockSelect.mock.calls[0][1]).toEqual({ count: 'exact' });
+    expect(mockSelect.mock.calls.slice(1).map(call => call[1])).toEqual([undefined, undefined]);
+    // Columnas acotadas: no trae `*` y sí el alumno y su curso.
+    expect(mockSelect.mock.calls[0][0]).toContain('student:students');
+    expect(mockSelect.mock.calls[0][0]).toContain('curso:cursos');
+    expect(mockSelect.mock.calls[0][0]).not.toContain('*');
   });
 
-  it('finishes at the exact count without requesting a page past the end', async () => {
-    const fees = Array.from({ length: 1000 }, (_, i) => ({ id: String(i) }));
+  it('termina en el total exacto sin pedir una página de más', async () => {
+    const fees = Array.from({ length: 866 }, (_, i) => ({ id: String(i) }));
     mockRange.mockResolvedValue({ data: fees, count: fees.length, error: null });
-    await expect(usePaymentsFeesQuery()).resolves.toEqual(fees);
+    await expect(usePaymentsFeesQuery(2027)).resolves.toEqual(fees);
     expect(mockRange).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts an empty result but rejects a missing count', async () => {
+  it('acepta un resultado vacío pero rechaza un total ausente', async () => {
     mockRange.mockResolvedValueOnce({ data: [], count: 0, error: null });
-    await expect(usePaymentsFeesQuery()).resolves.toEqual([]);
+    await expect(usePaymentsFeesQuery(2027)).resolves.toEqual([]);
 
     mockRange.mockResolvedValueOnce({ data: [], count: null, error: null });
-    await expect(usePaymentsFeesQuery()).rejects.toThrow('total de aranceles');
+    await expect(usePaymentsFeesQuery(2027)).rejects.toThrow('total de aranceles');
   });
 
-  it('rejects incomplete or changing results rather than returning a partial export', async () => {
+  it('rechaza resultados incompletos o que crecieron durante la carga', async () => {
     mockRange
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
-      .mockResolvedValueOnce({ data: [], count: 2, error: null });
-    await expect(usePaymentsFeesQuery()).rejects.toThrow('incompleta');
+      .mockResolvedValueOnce({ data: [], count: null, error: null });
+    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('incompleta');
 
     mockRange.mockReset()
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
-      .mockResolvedValueOnce({ data: [{ id: '2' }], count: 3, error: null });
-    await expect(usePaymentsFeesQuery()).rejects.toThrow('cambiaron');
+      .mockResolvedValueOnce({ data: [{ id: '2' }, { id: '3' }], count: null, error: null });
+    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('cambiaron');
+
+    mockRange.mockReset()
+      .mockResolvedValueOnce({ data: [], count: 3, error: null });
+    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('incompleta');
   });
 
-  it('rejects duplicate rows and later page errors', async () => {
+  it('rechaza filas duplicadas y errores en páginas posteriores', async () => {
     mockRange
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
-      .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null });
-    await expect(usePaymentsFeesQuery()).rejects.toThrow('duplicados');
+      .mockResolvedValueOnce({ data: [{ id: '1' }], count: null, error: null });
+    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('duplicados');
 
     const error = new Error('Supabase no disponible');
     mockRange.mockReset()
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
       .mockResolvedValueOnce({ data: null, count: null, error });
-    await expect(usePaymentsFeesQuery()).rejects.toBe(error);
+    await expect(usePaymentsFeesQuery(2026)).rejects.toBe(error);
+  });
+
+  it('rechaza un error en la primera página', async () => {
+    const error = new Error('permission denied');
+    mockRange.mockResolvedValueOnce({ data: null, count: null, error });
+    await expect(usePaymentsFeesQuery(2026)).rejects.toBe(error);
   });
 });

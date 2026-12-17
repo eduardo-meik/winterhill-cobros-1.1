@@ -29,6 +29,8 @@ const APP_SELECT = {
   students: '*,curso:cursos(id,nom_curso,nivel,year_academico)',
   guardians: '*',
 };
+// Mismo select acotado que usa hoy src/hooks/queries/usePaymentsFeesQuery.js
+const FEE_SELECT = 'id,student_id,year_academico,numero_cuota,amount,due_date,payment_date,status,payment_method,num_boleta,mov_bancario,notes,created_at,institucion_financiera,student:students(id,first_name,apellido_paterno,apellido_materno,whole_name,run,curso:cursos(id,nom_curso))';
 const ORDER = { fee: ['created_at.asc', 'id.asc'], students: ['apellido_paterno.asc', 'id.asc'], guardians: ['last_name.asc', 'id.asc'] };
 const PAGE = { fee: 2000, students: 1000, guardians: 1000 };
 
@@ -77,9 +79,9 @@ async function benchAppQuery(table, token) {
   return { ms: performance.now() - t0, pages, rows: start, bytes };
 }
 
-// Propuesta fase 1 para Aranceles: filtrar por anio, count solo en la pagina 1 y el resto en paralelo.
+// Como consulta Aranceles hoy: filtra por anio, count solo en la pagina 1 y el resto en paralelo.
 async function benchFeeByYear(year, token, withCount = true) {
-  const params = new URLSearchParams({ select: APP_SELECT.fee });
+  const params = new URLSearchParams({ select: FEE_SELECT });
   ORDER.fee.forEach((o) => params.append('order', o));
   const t0 = performance.now();
   const first = await timedFetch(`${REST}/fee?${params}&year_academico=eq.${year}&limit=1000&offset=0`, token, withCount);
@@ -103,8 +105,16 @@ const initScript = ([token, year]) => {
 async function waitForRows(page, h1, timeoutMs) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
-    const s = await page.evaluate(() => ({ h: (document.querySelector('h1')?.innerText || '').trim(), rows: document.querySelectorAll('tbody tr').length })).catch(() => null);
-    if (s && s.h === h1 && s.rows > 0) return Date.now() - t0;
+    const s = await page.evaluate(() => {
+      const body = document.body.innerText || '';
+      return {
+        h: (document.querySelector('h1')?.innerText || '').trim(),
+        rows: document.querySelectorAll('tbody tr').length,
+        // Estado vacío legítimo (p. ej. Aranceles 2027 con el filtro "un alumno por página").
+        empty: /No hay pagos para mostrar|No se encontraron/.test(body),
+      };
+    }).catch(() => null);
+    if (s && s.h === h1 && (s.rows > 0 || s.empty)) return Date.now() - t0;
     await page.waitForTimeout(50);
   }
   return -1;
@@ -129,12 +139,14 @@ async function benchCold(browser, sessionValue, route, h1) {
 
   console.log(`Benchmark contra ${BASE_URL} (anio academico ${YEAR})\n`);
   console.log('== REST (JWT staff, incluye RLS) ==');
-  for (const [table, label] of [['fee', 'Aranceles  (fee todos los anios, como la app)'], ['students', 'Estudiantes'], ['guardians', 'Apoderados']]) {
-    const r = await benchAppQuery(table, staff);
-    console.log(`${label.padEnd(44)} ${r.ms.toFixed(0).padStart(6)} ms | ${r.rows} filas | ${r.pages} peticiones | ${(r.bytes / 1024).toFixed(0)} KB`);
-  }
+  const feeAllYears = await benchAppQuery('fee', staff);
+  console.log(`${'Aranceles  (referencia: fee de TODOS los anios)'.padEnd(60)} ${feeAllYears.ms.toFixed(0).padStart(6)} ms | ${feeAllYears.rows} filas | ${feeAllYears.pages} peticiones | ${(feeAllYears.bytes / 1024).toFixed(0)} KB`);
   const byYear = await benchFeeByYear(YEAR, staff, true);
-  console.log(`${'Aranceles  (propuesta: anio ' + YEAR + ', count 1 vez, resto paralelo)'.padEnd(44)} ${byYear.ms.toFixed(0).padStart(6)} ms | ${byYear.rows} filas | ${byYear.pages} peticiones | ${(byYear.bytes / 1024).toFixed(0)} KB`);
+  console.log(`${('Aranceles  (app: anio ' + YEAR + ', solo columnas usadas)').padEnd(60)} ${byYear.ms.toFixed(0).padStart(6)} ms | ${byYear.rows} filas | ${byYear.pages} peticiones | ${(byYear.bytes / 1024).toFixed(0)} KB`);
+  for (const [table, label] of [['students', 'Estudiantes  (app: select=* + curso)'], ['guardians', 'Apoderados  (app: select=*)']]) {
+    const r = await benchAppQuery(table, staff);
+    console.log(`${label.padEnd(60)} ${r.ms.toFixed(0).padStart(6)} ms | ${r.rows} filas | ${r.pages} peticiones | ${(r.bytes / 1024).toFixed(0)} KB`);
+  }
 
   console.log('\n== UI (Chromium, goto -> primera fila visible) ==');
   const browser = await chromium.launch({ headless: true });

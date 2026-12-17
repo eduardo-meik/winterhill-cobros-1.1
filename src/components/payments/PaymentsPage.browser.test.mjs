@@ -27,13 +27,17 @@ test('downloads every fee despite Supabase and table pagination', async () => {
         student: { id: String(i), whole_name: 'Alumno ' + i, run: String(i), curso: { nom_curso: 'Demo' } }
       }));
       const builder = {
-        select() { return this; }, order() { return this; },
+        select(_columns, options) { window.selectOptions.push(options); return this; },
+        eq(column, value) { window.eqFilters.push([column, value]); return this; },
+        order() { return this; },
         async range(start, end) {
           window.pageStarts.push(start);
           return { data: fees.slice(start, Math.min(end + 1, start + 1000)), count: fees.length, error: null };
         }
       };
       window.pageStarts = [];
+      window.selectOptions = [];
+      window.eqFilters = [];
       export const supabase = { from: () => builder };
     `,
     modal: 'export const RegisterPaymentModal = () => null; export const PaymentDetailsModal = () => null; export const StudentFeesModal = () => null;',
@@ -82,6 +86,9 @@ test('downloads every fee despite Supabase and table pagination', async () => {
     const sheet = workbook.getWorksheet('Pagos');
     assert.equal(sheet.rowCount, 2106);
     assert.deepEqual(await page.evaluate(() => window.pageStarts), [0, 1000, 2000]);
+    // Filtra por el año seleccionado en el servidor y pide el count solo en la primera página.
+    assert.deepEqual(await page.evaluate(() => window.eqFilters), [['year_academico', 2026], ['year_academico', 2026], ['year_academico', 2026]]);
+    assert.deepEqual(await page.evaluate(() => window.selectOptions), [{ count: 'exact' }, undefined, undefined]);
     assert.equal(sheet.getRow(2).getCell(1).value, 'Alumno 0');
     assert.equal(sheet.getRow(2106).getCell(1).value, 'Alumno 2104');
     assert.equal(sheet.getRow(2106).getCell(6).value, 'Anulado');

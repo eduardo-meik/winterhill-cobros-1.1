@@ -21,8 +21,8 @@ import { deriveFeeStatus } from '../../services/feeService';
 // Note: Changed from PaymentsPage to PaymentsPage to match import expectations
 export function PaymentsPage() {
   const isReadOnly = false; // rollback
-  const { data: rawFees = [], isLoading: loading, error: feesError } = usePaymentsFeesQuery();
   const { academicYear } = useAcademicYear();
+  const { data: rawFees = [], isLoading: loading, error: feesError } = usePaymentsFeesQuery(academicYear);
   const permissions = usePermissions();
   const currentCalendarYear = new Date().getFullYear();
   const canManageSelectedYear = academicYear >= currentCalendarYear || permissions.isAdmin();
@@ -42,18 +42,17 @@ export function PaymentsPage() {
   });
   const [onePerStudent, setOnePerStudent] = useState(true);
 
-  // Sort by created_at desc (server query used to do this)
-  // Also filter by selected academic year.
+  // Sort by created_at desc (server query used to do this). The rows already come
+  // filtered by academic year from the server (query key includes the year).
   // The stored status never changes on its own, so it is derived from the dates here:
   // this is what makes a cuota with due_date in the past show as Vencido.
   const payments = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return [...rawFees]
-      .filter(f => f.year_academico === academicYear)
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
       .map(f => ({ ...f, status: deriveFeeStatus(f, today) }));
-  }, [rawFees, academicYear]);
+  }, [rawFees]);
   // Optimize filter options calculation with useMemo and better data structure
   const filterOptions = useMemo(() => {
     if (payments.length === 0) return { cursos: [], cuotas: [] };

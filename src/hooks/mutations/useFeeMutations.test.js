@@ -76,9 +76,9 @@ test('al guardar refresca la lista de Aranceles y el Dashboard, no una clave ine
   expect(keys).not.toContainEqual(['fees']);
 });
 
-test('refleja el pago en la lista al instante, sin esperar la recarga de 6500 cuotas', async () => {
+test('refleja el pago en la lista del año en caché al instante, sin esperar la recarga', async () => {
   const { result, client } = renderMutations();
-  client.setQueryData(['payments-fees'], [
+  client.setQueryData(['payments-fees', 2026], [
     { id: 'fee-1', status: 'pending', num_boleta: null },
     { id: 'fee-2', status: 'pending', num_boleta: null },
   ]);
@@ -90,21 +90,21 @@ test('refleja el pago en la lista al instante, sin esperar la recarga de 6500 cu
     });
   });
 
-  const fees = client.getQueryData(['payments-fees']);
+  const fees = client.getQueryData(['payments-fees', 2026]);
   expect(fees[0]).toMatchObject({ id: 'fee-1', status: 'paid', num_boleta: '123' });
   expect(fees[1]).toMatchObject({ id: 'fee-2', status: 'pending' });
 });
 
-test('al eliminar un pago lo saca de la lista al instante', async () => {
+test('al eliminar un pago lo saca de la lista del año en caché al instante', async () => {
   const { result, client } = renderMutations();
-  client.setQueryData(['payments-fees'], [{ id: 'fee-1' }, { id: 'fee-2' }]);
+  client.setQueryData(['payments-fees', 2026], [{ id: 'fee-1' }, { id: 'fee-2' }]);
   mockDelete.mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null }) });
 
   await act(async () => {
     await result.current.deleteFee.mutateAsync('fee-1');
   });
 
-  expect(client.getQueryData(['payments-fees'])).toEqual([{ id: 'fee-2' }]);
+  expect(client.getQueryData(['payments-fees', 2026])).toEqual([{ id: 'fee-2' }]);
 });
 
 test('si el guardado falla por estado desactualizado igual refresca la lista', async () => {
