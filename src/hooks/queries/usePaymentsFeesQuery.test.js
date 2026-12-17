@@ -1,6 +1,7 @@
-import { usePaymentsFeesQuery } from './usePaymentsFeesQuery';
+import { usePaymentsFeesQuery, fetchFeesByYear } from './usePaymentsFeesQuery';
 
 const mockUseQuery = jest.fn(options => options.queryFn());
+const mockRpc = jest.fn();
 const mockRange = jest.fn();
 const mockOrder = jest.fn();
 const mockSelect = jest.fn();
@@ -12,8 +13,16 @@ jest.mock('@tanstack/react-query', () => ({
 }));
 
 jest.mock('../../services/supabase', () => ({
-  supabase: { from: (...args) => mockFrom(...args) },
+  supabase: {
+    rpc: (...args) => mockRpc(...args),
+    from: (...args) => mockFrom(...args),
+  },
 }));
+
+const RPC_MISSING = {
+  code: 'PGRST202',
+  message: 'Could not find the function public.get_fee_year(p_year) in the schema cache',
+};
 
 describe('usePaymentsFeesQuery', () => {
   beforeEach(() => {
@@ -25,7 +34,54 @@ describe('usePaymentsFeesQuery', () => {
     mockOrder.mockReturnValue(builder);
   });
 
-  it('pide solo el año seleccionado, el total una vez y el resto de páginas en paralelo', async () => {
+  it('usa el RPC get_fee_year del año seleccionado en una sola llamada', async () => {
+    const fees = [{ id: '1', year_academico: 2026, student: { id: 's1', curso: { id: 'c1', nom_curso: 'Demo' } } }];
+    mockRpc.mockResolvedValue({ data: fees, error: null });
+
+    await expect(usePaymentsFeesQuery(2026)).resolves.toEqual(fees);
+
+    expect(mockRpc).toHaveBeenCalledWith('get_fee_year', { p_year: 2026 });
+    expect(mockUseQuery.mock.calls[0][0].queryKey).toEqual(['payments-fees', 2026]);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('cae al respaldo REST mientras el RPC no existe en la base', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: RPC_MISSING });
+    const fees = Array.from({ length: 1000 }, (_, i) => ({ id: String(i) }));
+    mockRange.mockResolvedValue({ data: fees, count: fees.length, error: null });
+
+    await expect(usePaymentsFeesQuery(2027)).resolves.toEqual(fees);
+
+    expect(mockFrom).toHaveBeenCalledWith('fee');
+    expect(mockEq).toHaveBeenCalledWith('year_academico', 2027);
+    expect(mockRange).toHaveBeenCalledWith(0, 1999);
+  });
+
+  it('propaga errores reales del RPC sin caer al respaldo', async () => {
+    const error = { code: '42501', message: 'RLS_DENIED: solo el personal puede ver los aranceles' };
+    mockRpc.mockResolvedValue({ data: null, error });
+
+    await expect(usePaymentsFeesQuery(2026)).rejects.toBe(error);
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('rechaza una respuesta del RPC que no sea una lista', async () => {
+    mockRpc.mockResolvedValue({ data: { total: 0 }, error: null });
+    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('lista de aranceles');
+  });
+});
+
+describe('fetchFeesByYear (respaldo REST)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    const builder = { select: mockSelect, eq: mockEq, order: mockOrder, range: mockRange };
+    mockFrom.mockReturnValue(builder);
+    mockSelect.mockReturnValue(builder);
+    mockEq.mockReturnValue(builder);
+    mockOrder.mockReturnValue(builder);
+  });
+
+  it('pide solo el año, el total una vez y el resto de páginas en paralelo', async () => {
     const fees = Array.from({ length: 2501 }, (_, i) => ({ id: String(i) }));
     const pending = {};
     mockRange.mockImplementation((start, end) => {
@@ -46,7 +102,7 @@ describe('usePaymentsFeesQuery', () => {
       });
     });
 
-    const promise = usePaymentsFeesQuery(2026);
+    const promise = fetchFeesByYear(2026);
 
     // Ambas páginas siguientes se pidieron antes de que la primera termine.
     await Promise.resolve();
@@ -58,7 +114,6 @@ describe('usePaymentsFeesQuery', () => {
     await expect(promise).resolves.toEqual(fees);
 
     expect(mockEq).toHaveBeenCalledWith('year_academico', 2026);
-    expect(mockUseQuery.mock.calls[0][0].queryKey).toEqual(['payments-fees', 2026]);
     expect(mockRange.mock.calls).toEqual([[0, 1999], [1000, 2999], [2000, 3999]]);
     expect(mockOrder.mock.calls.map(call => call[0])).toEqual([
       'created_at', 'id', 'created_at', 'id', 'created_at', 'id',
@@ -75,50 +130,50 @@ describe('usePaymentsFeesQuery', () => {
   it('termina en el total exacto sin pedir una página de más', async () => {
     const fees = Array.from({ length: 866 }, (_, i) => ({ id: String(i) }));
     mockRange.mockResolvedValue({ data: fees, count: fees.length, error: null });
-    await expect(usePaymentsFeesQuery(2027)).resolves.toEqual(fees);
+    await expect(fetchFeesByYear(2027)).resolves.toEqual(fees);
     expect(mockRange).toHaveBeenCalledTimes(1);
   });
 
   it('acepta un resultado vacío pero rechaza un total ausente', async () => {
     mockRange.mockResolvedValueOnce({ data: [], count: 0, error: null });
-    await expect(usePaymentsFeesQuery(2027)).resolves.toEqual([]);
+    await expect(fetchFeesByYear(2027)).resolves.toEqual([]);
 
     mockRange.mockResolvedValueOnce({ data: [], count: null, error: null });
-    await expect(usePaymentsFeesQuery(2027)).rejects.toThrow('total de aranceles');
+    await expect(fetchFeesByYear(2027)).rejects.toThrow('total de aranceles');
   });
 
   it('rechaza resultados incompletos o que crecieron durante la carga', async () => {
     mockRange
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
       .mockResolvedValueOnce({ data: [], count: null, error: null });
-    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('incompleta');
+    await expect(fetchFeesByYear(2026)).rejects.toThrow('incompleta');
 
     mockRange.mockReset()
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
       .mockResolvedValueOnce({ data: [{ id: '2' }, { id: '3' }], count: null, error: null });
-    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('cambiaron');
+    await expect(fetchFeesByYear(2026)).rejects.toThrow('cambiaron');
 
     mockRange.mockReset()
       .mockResolvedValueOnce({ data: [], count: 3, error: null });
-    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('incompleta');
+    await expect(fetchFeesByYear(2026)).rejects.toThrow('incompleta');
   });
 
   it('rechaza filas duplicadas y errores en páginas posteriores', async () => {
     mockRange
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: null, error: null });
-    await expect(usePaymentsFeesQuery(2026)).rejects.toThrow('duplicados');
+    await expect(fetchFeesByYear(2026)).rejects.toThrow('duplicados');
 
     const error = new Error('Supabase no disponible');
     mockRange.mockReset()
       .mockResolvedValueOnce({ data: [{ id: '1' }], count: 2, error: null })
       .mockResolvedValueOnce({ data: null, count: null, error });
-    await expect(usePaymentsFeesQuery(2026)).rejects.toBe(error);
+    await expect(fetchFeesByYear(2026)).rejects.toBe(error);
   });
 
   it('rechaza un error en la primera página', async () => {
     const error = new Error('permission denied');
     mockRange.mockResolvedValueOnce({ data: null, count: null, error });
-    await expect(usePaymentsFeesQuery(2026)).rejects.toBe(error);
+    await expect(fetchFeesByYear(2026)).rejects.toBe(error);
   });
 });

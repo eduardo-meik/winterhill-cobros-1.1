@@ -97,6 +97,20 @@ async function benchFeeByYear(year, token, withCount = true) {
   };
 }
 
+// Fase 2: RPC get_fee_year (una sola peticion, SECURITY DEFINER con chequeo de staff).
+async function benchFeeRpc(year, token) {
+  const t0 = performance.now();
+  const res = await fetch(`${REST}/rpc/get_fee_year`, {
+    method: 'POST',
+    headers: { apikey: env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_year: year }),
+  });
+  const body = await res.text();
+  const ms = performance.now() - t0;
+  if (!res.ok) return { ms, error: `${res.status} ${body.slice(0, 140)}` };
+  return { ms, rows: JSON.parse(body).length, bytes: body.length };
+}
+
 const initScript = ([token, year]) => {
   window.localStorage.setItem('supabase.auth.token', token);
   window.localStorage.setItem('winterhill_academic_year', year);
@@ -142,7 +156,9 @@ async function benchCold(browser, sessionValue, route, h1) {
   const feeAllYears = await benchAppQuery('fee', staff);
   console.log(`${'Aranceles  (referencia: fee de TODOS los anios)'.padEnd(60)} ${feeAllYears.ms.toFixed(0).padStart(6)} ms | ${feeAllYears.rows} filas | ${feeAllYears.pages} peticiones | ${(feeAllYears.bytes / 1024).toFixed(0)} KB`);
   const byYear = await benchFeeByYear(YEAR, staff, true);
-  console.log(`${('Aranceles  (app: anio ' + YEAR + ', solo columnas usadas)').padEnd(60)} ${byYear.ms.toFixed(0).padStart(6)} ms | ${byYear.rows} filas | ${byYear.pages} peticiones | ${(byYear.bytes / 1024).toFixed(0)} KB`);
+  console.log(`${('Aranceles  (respaldo REST: anio ' + YEAR + ', columnas acotadas)').padEnd(60)} ${byYear.ms.toFixed(0).padStart(6)} ms | ${byYear.rows} filas | ${byYear.pages} peticiones | ${(byYear.bytes / 1024).toFixed(0)} KB`);
+  const rpc = await benchFeeRpc(YEAR, staff);
+  console.log(`${('Aranceles  (RPC get_fee_year, fase 2: anio ' + YEAR + ')').padEnd(60)} ${rpc.error ? 'no disponible: ' + rpc.error : `${rpc.ms.toFixed(0).padStart(6)} ms | ${rpc.rows} filas | 1 peticion | ${(rpc.bytes / 1024).toFixed(0)} KB`}`);
   for (const [table, label] of [['students', 'Estudiantes  (app: select=* + curso)'], ['guardians', 'Apoderados  (app: select=*)']]) {
     const r = await benchAppQuery(table, staff);
     console.log(`${label.padEnd(60)} ${r.ms.toFixed(0).padStart(6)} ms | ${r.rows} filas | ${r.pages} peticiones | ${(r.bytes / 1024).toFixed(0)} KB`);

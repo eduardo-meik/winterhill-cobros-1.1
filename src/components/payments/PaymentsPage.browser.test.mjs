@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
-test('downloads every fee despite Supabase and table pagination', async () => {
+test('downloads every fee returned by the RPC and exports them all', async () => {
   const mocks = {
     '/harness.jsx': `
       import React from 'react';
@@ -26,19 +26,14 @@ test('downloads every fee despite Supabase and table pagination', async () => {
         numero_cuota: 1, due_date: '2020-03-01', created_at: '2020-01-01',
         student: { id: String(i), whole_name: 'Alumno ' + i, run: String(i), curso: { nom_curso: 'Demo' } }
       }));
-      const builder = {
-        select(_columns, options) { window.selectOptions.push(options); return this; },
-        eq(column, value) { window.eqFilters.push([column, value]); return this; },
-        order() { return this; },
-        async range(start, end) {
-          window.pageStarts.push(start);
-          return { data: fees.slice(start, Math.min(end + 1, start + 1000)), count: fees.length, error: null };
-        }
+      window.rpcCalls = [];
+      export const supabase = {
+        async rpc(name, args) {
+          window.rpcCalls.push([name, args]);
+          if (name === 'get_fee_year') return { data: fees, error: null };
+          return { data: null, error: { message: 'unexpected rpc ' + name } };
+        },
       };
-      window.pageStarts = [];
-      window.selectOptions = [];
-      window.eqFilters = [];
-      export const supabase = { from: () => builder };
     `,
     modal: 'export const RegisterPaymentModal = () => null; export const PaymentDetailsModal = () => null; export const StudentFeesModal = () => null;',
   };
@@ -78,17 +73,15 @@ test('downloads every fee despite Supabase and table pagination', async () => {
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/harness`);
     const button = page.getByRole('button', { name: 'Exportar Todo' });
     await button.waitFor();
-    await page.waitForFunction(() => window.pageStarts?.length === 3);
+    await page.waitForFunction(() => window.rpcCalls?.length === 1);
     await button.waitFor({ state: 'visible' });
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(await download.path());
     const sheet = workbook.getWorksheet('Pagos');
     assert.equal(sheet.rowCount, 2106);
-    assert.deepEqual(await page.evaluate(() => window.pageStarts), [0, 1000, 2000]);
-    // Filtra por el año seleccionado en el servidor y pide el count solo en la primera página.
-    assert.deepEqual(await page.evaluate(() => window.eqFilters), [['year_academico', 2026], ['year_academico', 2026], ['year_academico', 2026]]);
-    assert.deepEqual(await page.evaluate(() => window.selectOptions), [{ count: 'exact' }, undefined, undefined]);
+    // Una sola llamada al RPC del año seleccionado (sin paginar la tabla fee).
+    assert.deepEqual(await page.evaluate(() => window.rpcCalls), [['get_fee_year', { p_year: 2026 }]]);
     assert.equal(sheet.getRow(2).getCell(1).value, 'Alumno 0');
     assert.equal(sheet.getRow(2106).getCell(1).value, 'Alumno 2104');
     assert.equal(sheet.getRow(2106).getCell(6).value, 'Anulado');
