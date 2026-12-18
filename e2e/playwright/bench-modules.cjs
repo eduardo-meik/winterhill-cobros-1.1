@@ -29,7 +29,7 @@ const APP_SELECT = {
   students: '*,curso:cursos(id,nom_curso,nivel,year_academico)',
   guardians: '*',
 };
-// Mismo select acotado que usa hoy src/hooks/queries/usePaymentsFeesQuery.js
+// Select acotado de referencia (el que usaba Aranceles por REST antes del RPC get_fee_year).
 const FEE_SELECT = 'id,student_id,year_academico,numero_cuota,amount,due_date,payment_date,status,payment_method,num_boleta,mov_bancario,notes,created_at,institucion_financiera,student:students(id,first_name,apellido_paterno,apellido_materno,whole_name,run,curso:cursos(id,nom_curso))';
 const ORDER = { fee: ['created_at.asc', 'id.asc'], students: ['apellido_paterno.asc', 'id.asc'], guardians: ['last_name.asc', 'id.asc'] };
 const PAGE = { fee: 2000, students: 1000, guardians: 1000 };
@@ -79,7 +79,7 @@ async function benchAppQuery(table, token) {
   return { ms: performance.now() - t0, pages, rows: start, bytes };
 }
 
-// Como consulta Aranceles hoy: filtra por anio, count solo en la pagina 1 y el resto en paralelo.
+// Referencia REST por anio (fase 1): count solo en la pagina 1 y el resto en paralelo.
 async function benchFeeByYear(year, token, withCount = true) {
   const params = new URLSearchParams({ select: FEE_SELECT });
   ORDER.fee.forEach((o) => params.append('order', o));
@@ -156,7 +156,7 @@ async function benchCold(browser, sessionValue, route, h1) {
   const feeAllYears = await benchAppQuery('fee', staff);
   console.log(`${'Aranceles  (referencia: fee de TODOS los anios)'.padEnd(60)} ${feeAllYears.ms.toFixed(0).padStart(6)} ms | ${feeAllYears.rows} filas | ${feeAllYears.pages} peticiones | ${(feeAllYears.bytes / 1024).toFixed(0)} KB`);
   const byYear = await benchFeeByYear(YEAR, staff, true);
-  console.log(`${('Aranceles  (respaldo REST: anio ' + YEAR + ', columnas acotadas)').padEnd(60)} ${byYear.ms.toFixed(0).padStart(6)} ms | ${byYear.rows} filas | ${byYear.pages} peticiones | ${(byYear.bytes / 1024).toFixed(0)} KB`);
+  console.log(`${('Aranceles  (REST por anio, fase 1: referencia)').padEnd(60)} ${byYear.ms.toFixed(0).padStart(6)} ms | ${byYear.rows} filas | ${byYear.pages} peticiones | ${(byYear.bytes / 1024).toFixed(0)} KB`);
   const rpc = await benchFeeRpc(YEAR, staff);
   console.log(`${('Aranceles  (RPC get_fee_year, fase 2: anio ' + YEAR + ')').padEnd(60)} ${rpc.error ? 'no disponible: ' + rpc.error : `${rpc.ms.toFixed(0).padStart(6)} ms | ${rpc.rows} filas | 1 peticion | ${(rpc.bytes / 1024).toFixed(0)} KB`}`);
   for (const [table, label] of [['students', 'Estudiantes  (app: select=* + curso)'], ['guardians', 'Apoderados  (app: select=*)']]) {
