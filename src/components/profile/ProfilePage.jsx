@@ -19,10 +19,10 @@ export function ProfilePage() {
   const newPassword = watch('newPassword');
 
   useEffect(() => {
-    if (user) {
+    if (user?.id) {
       fetchProfile();
     }
-  }, [user]);
+  }, [user?.id]);
 
   const fetchProfile = async () => {
     try {

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase, signInWithGoogle } from '../services/supabase';
 import toast from 'react-hot-toast';
@@ -31,6 +31,12 @@ const clearStoredAuthSession = () => {
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [state, setState] = useState<AuthState>(initialAuthState);
   const navigate = useNavigate();
+  // useNavigate cambia de identidad en cada ruta; el ref evita re-suscribir onAuthStateChange al navegar.
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  // El rol se resuelve una vez por usuario; refreshProfileRole actualiza esta caché.
+  const roleCacheRef = useRef<{ userId: string; role?: string; profile?: string } | null>(null);
+  const pendingAuthRef = useRef<{ token: string; promise: Promise<AuthState> } | null>(null);
   // Idle session timeout (30 min) implementation
   const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutos
 
@@ -96,39 +102,57 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const buildValidatedAuthState = useCallback(async (session: any): Promise<AuthState> => {
-    if (!session?.access_token) {
-      return {
+  const buildValidatedAuthState = useCallback((session: any): Promise<AuthState> => {
+    const token = session?.access_token;
+    if (!token) {
+      return Promise.resolve({
         session: null,
         user: null,
         loading: false,
-      };
+      });
+    }
+    // getSession() y el evento INITIAL_SESSION validan la misma sesión a la vez: comparten la promesa.
+    if (pendingAuthRef.current?.token === token) {
+      return pendingAuthRef.current.promise;
     }
 
-    const { data: userData, error: userError } = await supabase.auth.getUser();
+    const promise = (async (): Promise<AuthState> => {
+      try {
+        const { data: userData, error: userError } = await supabase.auth.getUser();
 
-    if (userError || !userData?.user) {
-      Logger.getInstance().log(
-        LogCode.AUTH_SESSION_FETCH_FAILED,
-        `Invalid stored session: ${userError?.message || 'No authenticated user returned'}`,
-        session?.user?.id,
-        'buildValidatedAuthState',
-        { level: 'WARN', area: 'AUTH', error: userError }
-      );
-      clearStoredAuthSession();
-      return {
-        session: null,
-        user: null,
-        loading: false,
-      };
-    }
+        if (userError || !userData?.user) {
+          Logger.getInstance().log(
+            LogCode.AUTH_SESSION_FETCH_FAILED,
+            `Invalid stored session: ${userError?.message || 'No authenticated user returned'}`,
+            session?.user?.id,
+            'buildValidatedAuthState',
+            { level: 'WARN', area: 'AUTH', error: userError }
+          );
+          clearStoredAuthSession();
+          return {
+            session: null,
+            user: null,
+            loading: false,
+          };
+        }
 
-    const { role, profile } = await fetchProfileRole(userData.user.id);
-    return {
-      session,
-      user: mapSupabaseUserToLocalUser(userData.user, role, profile),
-      loading: false,
-    };
+        const cached = roleCacheRef.current;
+        const { role, profile } = cached && cached.userId === userData.user.id
+          ? cached
+          : await fetchProfileRole(userData.user.id);
+        if (role) roleCacheRef.current = { userId: userData.user.id, role, profile };
+        return {
+          session,
+          user: mapSupabaseUserToLocalUser(userData.user, role, profile),
+          loading: false,
+        };
+      } finally {
+        if (pendingAuthRef.current?.promise === promise) pendingAuthRef.current = null;
+      }
+    })();
+
+    pendingAuthRef.current = { token, promise };
+    return promise;
   }, []);
 
   useEffect(() => {
@@ -163,14 +187,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else if (event === 'SIGNED_OUT') {
         clearGuardianCaches(); // Prevent leaking cached data across sessions
         clearStoredAuthSession();
-        navigate('/login');
+        roleCacheRef.current = null;
+        pendingAuthRef.current = null;
+        navigateRef.current('/login');
       }
     });
 
     return () => {
       authListener.subscription.unsubscribe();
     };
-  }, [buildValidatedAuthState, navigate]);
+  }, [buildValidatedAuthState]);
 
   const signIn = async (email: string, password: string /*, remember = false */) => {
     setState(prev => ({ ...prev, loading: true }));
@@ -321,6 +347,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const userId = state.user?.id;
     if (!userId) return;
     const { role, profile } = await fetchProfileRole(userId);
+    roleCacheRef.current = { userId, role, profile };
     setState(prev => ({ 
       ...prev, 
       user: prev.user ? { 

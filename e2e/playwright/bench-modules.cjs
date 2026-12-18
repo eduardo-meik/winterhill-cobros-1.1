@@ -3,7 +3,7 @@
  *
  * Mide contra producción:
  *  - REST: las mismas peticiones que hace cada modulo (con JWT de staff => incluye RLS).
- *  - UI:   goto -> primera fila visible (frio) y navegacion SPA por el menu.
+ *  - UI:   goto -> primera fila visible (frio) y navegacion SPA por el menu (1a y 2a visita, con peticiones a Supabase).
  *
  * Uso: npm run bench:modules   (o: node e2e/playwright/bench-modules.cjs)
  * Requiere .env con VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY y E2E_ADMIN_USER_ID.
@@ -174,13 +174,21 @@ async function benchCold(browser, sessionValue, route, h1) {
     const ctx = await browser.newContext({ baseURL: BASE_URL, viewport: { width: 1440, height: 1000 } });
     await ctx.addInitScript(initScript, [sessionValue, YEAR]);
     const page = await ctx.newPage();
+    let apiRequests = 0;
+    page.on('request', (r) => { if (r.url().includes('.supabase.co/')) apiRequests += 1; });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(5000);
-    for (const [name, h1] of [['Estudiantes', 'Estudiantes'], ['Apoderados', 'Apoderados'], ['Aranceles', 'Aranceles']]) {
-      const t0 = Date.now();
-      await page.getByRole('button', { name, exact: true }).first().click();
-      const ms = await waitForRows(page, h1, 180000);
-      console.log(`${('SPA 1a visita ' + name).padEnd(44)} ${ms < 0 ? 'timeout' : (Date.now() - t0) + ' ms'}`);
+    await page.waitForTimeout(6000);
+    for (const round of ['1a', '2a']) {
+      for (const [name, h1] of [['Estudiantes', 'Estudiantes'], ['Apoderados', 'Apoderados'], ['Aranceles', 'Aranceles']]) {
+        await page.waitForTimeout(800);
+        apiRequests = 0;
+        const t0 = Date.now();
+        await page.getByRole('button', { name, exact: true }).first().click();
+        const ms = await waitForRows(page, h1, 180000);
+        const elapsed = Date.now() - t0;
+        await page.waitForTimeout(600);
+        console.log(`${(`SPA ${round} visita ${name}`).padEnd(44)} ${ms < 0 ? 'timeout' : elapsed + ' ms'} | ${apiRequests} peticiones a Supabase`);
+      }
     }
     await ctx.close();
   } finally {
