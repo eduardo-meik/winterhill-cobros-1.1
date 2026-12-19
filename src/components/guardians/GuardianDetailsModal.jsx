@@ -12,6 +12,8 @@ import { StudentDetailsModal } from '../students/StudentDetailsModal';
 import { isRutFormatValid, formatRut } from '../../utils/rut';
 import { useStudentsQuery } from '../../hooks/queries/useStudentsQuery';
 
+const EMPTY_STUDENTS = [];
+
 export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
   const [guardianData, setGuardianData] = useState(guardian);
   const [showMergeModal, setShowMergeModal] = useState(false);
@@ -30,7 +32,7 @@ export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
   const [enrollmentStatuses, setEnrollmentStatuses] = useState({}); // { studentId: status }
   const [debtSummary, setDebtSummary] = useState(null); // { studentId: { paid, pending, overdue, total } }
   const navigate = useNavigate();
-  const { data: allStudents = [] } = useStudentsQuery();
+  const { data: allStudents = EMPTY_STUDENTS } = useStudentsQuery();
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm({
     defaultValues: guardian
@@ -41,7 +43,7 @@ export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
       fetchAssociatedStudents();
       fetchEnrollmentStatuses();
     }
-  }, [guardian?.id]);
+  }, [guardian?.id, allStudents]);
 
   const fetchEnrollmentStatuses = async () => {
     if (!guardian?.id) return;
