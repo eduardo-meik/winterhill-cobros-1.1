@@ -61,6 +61,13 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/ALUMNO_EGRESADO/i, 'Uno de los alumnos egresó de 4° Medio y no puede matricularse. Revise el estudiante antes de continuar.'],
   [/ALUMNO_YA_MATRICULADO/i, 'Uno de los alumnos ya tiene otra matrícula completada para este año. El alumno debe quedar en una sola matrícula.'],
   [/PARAMETROS_INVALIDOS/i, 'Faltan datos obligatorios para realizar la acción. Recargue la página e intente nuevamente.'],
+  [/Solo un administrador puede fusionar/i, 'Solo un administrador puede fusionar apoderados.'],
+  [/No puedes fusionar un apoderado consigo mismo/i, 'No puedes fusionar un apoderado consigo mismo.'],
+  [/El apoderado (que se conserva|duplicado) ya no existe/i, 'El apoderado ya no existe. Recargue la lista de apoderados e intente nuevamente.'],
+  [/encuesta de ingreso \d+; revísalas/i, 'Ambos apoderados tienen encuesta de ingreso del mismo año. Revísalas antes de fusionar.'],
+  [/plan aprobado en la misma versión/i, 'Ambas matrículas tienen un plan aprobado en la misma versión. Revísalas antes de fusionar.'],
+  [/pertenece a una cuenta de apoderado/i, 'La ficha duplicada está vinculada a una cuenta de apoderado y no se puede fusionar automáticamente.'],
+  [/No se pudo eliminar la ficha duplicada/i, 'No se pudo eliminar la ficha duplicada. Intente nuevamente o revise sus registros asociados.'],
 ];
 
 const SPANISH_HINT = /[áéíóúñ¿¡]/i;

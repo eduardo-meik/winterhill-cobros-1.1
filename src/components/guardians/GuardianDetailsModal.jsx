@@ -1,9 +1,11 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useContext, useEffect, useState, useCallback } from 'react';
 import { Dialog } from '@headlessui/react';
 import { Card } from '../ui/Card';
 import { supabase } from '../../services/supabase';
 import toast from 'react-hot-toast';
 import { StudentMultiSelect } from './StudentMultiSelect';
+import { MergeGuardianModal } from './MergeGuardianModal';
+import { AuthContext } from '../../contexts/AuthContext';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { StudentDetailsModal } from '../students/StudentDetailsModal';
@@ -12,6 +14,9 @@ import { useStudentsQuery } from '../../hooks/queries/useStudentsQuery';
 
 export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
   const [guardianData, setGuardianData] = useState(guardian);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const authContext = useContext(AuthContext);
+  const canMergeGuardians = String(authContext?.user?.role || '').toLowerCase() === 'admin';
   const [associatedStudents, setAssociatedStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
@@ -763,6 +768,16 @@ export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
                 </>
               ) : (
                 <>
+                  {canMergeGuardians && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMergeModal(true)}
+                      disabled={isDeleting || editingFieldKey !== null}
+                      className="px-4 py-2 text-sm font-medium text-amber-800 bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Fusionar duplicado
+                    </button>
+                  )}
                   <button
                     onClick={handleDelete} 
                     disabled={isDeleting || editingFieldKey !== null} // Disable if inline editing
@@ -803,6 +818,19 @@ export function GuardianDetailsModal({ guardian, onClose, onSuccess }) {
             setViewingStudent(null);
             fetchAssociatedStudents(); // Refresh student list
             onSuccess(); // Propagate success to refresh guardian if student change affects it
+          }}
+        />
+      )}
+
+      {showMergeModal && (
+        <MergeGuardianModal
+          guardian={guardianData}
+          onClose={() => setShowMergeModal(false)}
+          onMerged={() => {
+            setShowMergeModal(false);
+            fetchAssociatedStudents();
+            fetchEnrollmentStatuses();
+            onSuccess?.();
           }}
         />
       )}
