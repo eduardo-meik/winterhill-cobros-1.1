@@ -195,8 +195,20 @@ export function useDocumentGeneration({
     });
   }, [students, studentEconomicMap, economic, descuentoInfo]);
 
-  const _buildPayload = useCallback(() => {
-    const econNumbers = {
+  /**
+   * Builds the contract payload. `subsetStudents` (list from _buildStudentsWithCourse) limits the
+   * contract to those students: in a mixed family the paying contract covers only the students who
+   * pay and the exempt contract only the prioritario ones.
+   */
+  const _buildPayload = useCallback((subsetStudents) => {
+    const studentsWithCourse = _buildStudentsWithCourse();
+    const ids = subsetStudents ? new Set(subsetStudents.map((s) => s.id)) : null;
+    const studentsForPayload = ids ? studentsWithCourse.filter((s) => ids.has(s.id)) : studentsWithCourse;
+    const perStudentEconomic = ids
+      ? _buildPerStudentEconomic().filter((e) => ids.has(e.student_id))
+      : _buildPerStudentEconomic();
+    const exemptOnly = studentsForPayload.length > 0 && studentsForPayload.every((s) => s.prioritario === true);
+    const econNumbers = exemptOnly ? {} : {
       monto_matricula: aggregatedEconomicTotals.totalMatricula || undefined,
       colegiatura_anual: aggregatedEconomicTotals.totalColegiatura || undefined,
       cantidad_cuotas: aggregatedEconomicTotals.cantidadCuotas || undefined,
@@ -211,15 +223,15 @@ export function useDocumentGeneration({
     const payload = buildPrestacionPayload({
       guardian,
       year,
-      students: _buildStudentsWithCourse(),
+      students: studentsForPayload,
       economic: econNumbers,
-      paymentMethod,
-      cheques,
-      perStudentEconomic: _buildPerStudentEconomic(),
-      descuento: descuentoMetaPorcentaje > 0
+      paymentMethod: exemptOnly ? undefined : paymentMethod,
+      cheques: exemptOnly ? undefined : cheques,
+      perStudentEconomic,
+      descuento: !exemptOnly && descuentoMetaPorcentaje > 0
         ? { porcentaje: descuentoMetaPorcentaje, motivo: descuentoInfo.motivo || '', condiciones: descuentoInfo.condiciones || '' }
         : null,
-      paymentPlan: paymentPlan || null,
+      paymentPlan: exemptOnly ? null : (paymentPlan || null),
     });
 
     try {
@@ -240,16 +252,25 @@ export function useDocumentGeneration({
 
     setLoading(true);
 
-    const prestacionPayload = _buildPayload();
+    // Familia mixta (alumnos prioritarios y alumnos que pagan): dos contratos, uno por situacion.
+    const allStudents = _buildStudentsWithCourse();
+    const mixed = prioritario && !allPrioritario;
+    const exemptStudents = mixed ? allStudents.filter((s) => s.prioritario === true) : [];
+    const payingStudents = mixed ? allStudents.filter((s) => s.prioritario !== true) : null;
+
+    const prestacionPayload = _buildPayload(payingStudents);
+    const exemptPayload = mixed ? _buildPayload(exemptStudents) : null;
 
     // Pre-assign enrollment folio so pagaré shows the real folio number
     const assignedFolio = await assignEnrollmentFolio(enrollment.id);
     if (assignedFolio) {
       prestacionPayload.folio_number = assignedFolio;
+      if (exemptPayload) exemptPayload.folio_number = assignedFolio;
     }
 
     const annex = allPrioritario ? null : descuentoPlanilla ? 'descuento' : paymentMethod.pagare ? 'pagare' : null;
     const html = renderPrestacionWithAnnex(prestacionPayload, { annex });
+    const contractPrioritarioHtml = exemptPayload ? renderSingleDocument(exemptPayload, 'contract') : null;
 
     setPreviewHtml(html);
 
@@ -258,13 +279,14 @@ export function useDocumentGeneration({
       const contractOnlyHtml = renderSingleDocument(prestacionPayload, 'contract');
       const pagareHtml = !allPrioritario && paymentMethod.pagare ? renderSingleDocument(prestacionPayload, 'pagare') : null;
       const descuentoHtml = !allPrioritario && descuentoPlanilla ? renderSingleDocument(prestacionPayload, 'descuento') : null;
-      const prioritarioHtml = prioritario ? renderSingleDocument(prestacionPayload, 'prioritario') : null;
+      const prioritarioHtml = prioritario ? renderSingleDocument(exemptPayload || prestacionPayload, 'prioritario') : null;
       setPreviewParts({
         contractHtml: contractOnlyHtml,
+        contractPrioritarioHtml,
         pagareHtml,
         descuentoHtml,
         prioritarioHtml,
-        excluded: { contract: false, pagare: false, descuento: false, prioritario: false },
+        excluded: { contract: false, contractPrioritario: false, pagare: false, descuento: false, prioritario: false },
         selected: 'contract',
       });
     } catch (e) {
@@ -280,6 +302,15 @@ export function useDocumentGeneration({
       finalContent: html,
       contentHash,
     });
+    if (contractPrioritarioHtml) {
+      await createPrestacionDocument({
+        enrollmentId: enrollment.id,
+        type: 'PRESTACION_PRIORITARIO',
+        payload: exemptPayload,
+        finalContent: contractPrioritarioHtml,
+        contentHash: await sha256(contractPrioritarioHtml),
+      });
+    }
     setDocumentRecord(doc);
 
     // Persist cheques with document_id — use the real enrollment folio
@@ -312,17 +343,26 @@ export function useDocumentGeneration({
       setStep(2);
       toast.success('Vista previa del Contrato de Prestación generada. Revise el documento antes de descargar.');
     }
-  }, [guardian, enrollment, _buildPayload, prioritario, allPrioritario, descuentoPlanilla, paymentMethod, cheques, user, setLoading, setStep]);
+  }, [guardian, enrollment, _buildPayload, _buildStudentsWithCourse, prioritario, allPrioritario, descuentoPlanilla, paymentMethod, cheques, user, setLoading, setStep]);
 
   // ---------- BUNDLE ----------
 
   const _buildPreviewBundleHtml = useCallback(() => {
     if (!previewParts) return previewHtml;
-    const parts = [];
-    if (!previewParts.excluded?.contract && previewParts.contractHtml) parts.push(previewParts.contractHtml);
-    if (!allPrioritario && previewParts.pagareHtml && !previewParts.excluded?.pagare) parts.push(previewParts.pagareHtml);
-    if (!allPrioritario && previewParts.descuentoHtml && !previewParts.excluded?.descuento) parts.push(previewParts.descuentoHtml);
-    if (prioritario && previewParts.prioritarioHtml && !previewParts.excluded?.prioritario) parts.push(previewParts.prioritarioHtml);
+    // Mixta: Contrato Prioritario + Anexo Prioritario, luego Contrato que paga + su anexo de pago.
+    const order = previewParts.contractPrioritarioHtml
+      ? ['contractPrioritario', 'prioritario', 'contract', 'pagare', 'descuento']
+      : ['contract', 'pagare', 'descuento', 'prioritario'];
+    const htmlByKey = {
+      contractPrioritario: previewParts.contractPrioritarioHtml,
+      prioritario: prioritario ? previewParts.prioritarioHtml : null,
+      contract: previewParts.contractHtml,
+      pagare: allPrioritario ? null : previewParts.pagareHtml,
+      descuento: allPrioritario ? null : previewParts.descuentoHtml,
+    };
+    const parts = order
+      .filter((key) => htmlByKey[key] && !previewParts.excluded?.[key])
+      .map((key) => htmlByKey[key]);
     if (parts.length === 0 && previewParts.contractHtml) parts.push(previewParts.contractHtml);
     if (parts.length === 0) return previewHtml;
     return parts.length === 1 ? parts[0] : mergeHtmlDocuments(parts);
@@ -367,6 +407,12 @@ export function useDocumentGeneration({
       let htmlToPrint = previewHtml;
       if (mode === 'contract') {
         htmlToPrint = previewParts?.contractHtml || previewHtml;
+      } else if (mode === 'contractPrioritario') {
+        if (!previewParts?.contractPrioritarioHtml) {
+          toast.error('No hay contrato prioritario disponible para imprimir.');
+          return;
+        }
+        htmlToPrint = previewParts.contractPrioritarioHtml;
       } else if (mode === 'pagare') {
         if (!previewParts?.pagareHtml) {
           toast.error('No hay pagaré disponible para imprimir.');
@@ -404,29 +450,14 @@ export function useDocumentGeneration({
     if (!guardian || !enrollment) return;
     try {
       toast.loading(`Generando ${type}...`, { id: 'pdf-download-single' });
-      const meta = enrollment.meta || {};
-      const econNumbers = {
-        monto_matricula: Number(meta.monto_matricula ?? economic.monto_matricula) || undefined,
-        colegiatura_anual: Number(meta.colegiatura_anual ?? economic.colegiatura_anual) || undefined,
-        cantidad_cuotas: Number(meta.cantidad_cuotas ?? economic.cantidad_cuotas) || undefined,
-        monto_cuota: Number(meta.monto_cuota ?? economic.monto_cuota) || undefined,
-        dia_vencimiento: Number(meta.dia_vencimiento ?? economic.dia_vencimiento) || undefined,
-      };
-
-      const descuentoMetaPorcentaje = Number(meta.porcentaje_descuento ?? descuentoInfo.porcentaje_descuento) || 0;
-      const perStudentEconomic = students.map(s => {
-        const econ = studentEconomicMap?.[s.id] || {};
-        const colegAnual = econ.prioritario === true ? 0 : Number(econ.colegiatura_anual ?? economic.colegiatura_anual) || 0;
-        const porcentajeDescAlumno = typeof econ.porcentaje_descuento === 'number' ? econ.porcentaje_descuento : descuentoMetaPorcentaje;
-        const montoTotalDescAlumno = colegAnual > 0 && porcentajeDescAlumno > 0 ? Math.round(colegAnual * (porcentajeDescAlumno / 100)) : 0;
-        return { student_id: s.id, colegiatura_anual: colegAnual, porcentaje_descuento: porcentajeDescAlumno, monto_total_descuento: montoTotalDescAlumno, monto_neto_anual: Math.max(0, colegAnual - montoTotalDescAlumno) };
-      });
-
-      const payload = buildPrestacionPayload({
-        guardian, year, students: _buildStudentsWithCourse(), economic: econNumbers, paymentMethod, cheques, perStudentEconomic,
-        descuento: descuentoMetaPorcentaje > 0 ? { porcentaje: descuentoMetaPorcentaje, motivo: descuentoInfo.motivo || '', condiciones: descuentoInfo.condiciones || '' } : null,
-        paymentPlan: paymentPlan || null,
-      });
+      // En familia mixta cada documento cubre solo su grupo: el exento o el que paga.
+      const mixed = prioritario && !allPrioritario;
+      const allStudents = _buildStudentsWithCourse();
+      const wantsExempt = type === 'contractPrioritario' || type === 'prioritario';
+      const subset = mixed
+        ? allStudents.filter((s) => (wantsExempt ? s.prioritario === true : s.prioritario !== true))
+        : undefined;
+      const payload = _buildPayload(subset);
 
       const enrollmentFolioFromMeta = enrollment?.meta?.folio;
       const folioNumber = enrollmentFolioFromMeta
@@ -435,11 +466,11 @@ export function useDocumentGeneration({
           : (enrollment?.id ? String(enrollment.id).slice(0, 8) : Date.now().toString().slice(-8)).toUpperCase());
       payload.folio_number = folioNumber;
 
-      const html = renderSingleDocument(payload, type);
+      const html = renderSingleDocument(payload, type === 'contractPrioritario' ? 'contract' : type);
       const pdfBlob = await generatePDFFromHTML({
         htmlContent: html, includeHeader: true, includeSignatureSection: true, folioNumber, guardianRun: guardian.run,
       });
-      const typeLabel = { contract: 'Contrato', pagare: 'Pagare', descuento: 'Anexo_Descuento', prioritario: 'Anexo_Prioritario' }[type] || 'Documento';
+      const typeLabel = { contract: 'Contrato', contractPrioritario: 'Contrato_Prioritario', pagare: 'Pagare', descuento: 'Anexo_Descuento', prioritario: 'Anexo_Prioritario' }[type] || 'Documento';
       const filename = `${typeLabel}_${year}_${guardian.run}.pdf`;
       downloadPDFBlob(pdfBlob, filename);
       toast.success('Descarga completada', { id: 'pdf-download-single' });
@@ -447,7 +478,7 @@ export function useDocumentGeneration({
       console.error('Error downloading single PDF:', e?.message || e);
       toast.error(friendlyError(e, 'No se pudo descargar el documento. Verifique su conexión e intente nuevamente.'), { id: 'pdf-download-single' });
     }
-  }, [guardian, enrollment, year, economic, studentEconomicMap, paymentMethod, cheques, descuentoInfo, paymentPlan, documentRecord, _buildStudentsWithCourse]);
+  }, [guardian, enrollment, year, prioritario, allPrioritario, documentRecord, _buildStudentsWithCourse, _buildPayload]);
 
   // ---------- EMAIL ----------
 

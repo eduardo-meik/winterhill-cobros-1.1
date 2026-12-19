@@ -2,10 +2,21 @@
  * Helper functions for Matricula logic
  */
 
+// plan.payment_method (payment_plan.payment_method) -> forma_pago_* flag in enrollment.meta
+/** @type {Record<string, string>} */
+export const PLAN_PAYMENT_METHOD_FLAG = {
+  PAGARE: 'pagare',
+  TRANSFERENCIA: 'transferencia',
+  CHEQUE: 'cheques',
+  TARJETA: 'tarjeta',
+  EFECTIVO: 'efectivo',
+};
+
 /**
  * Builds the economic data patch object for enrollment updates.
- * Ensures that if 'prioritario' is true, all payment method flags are forced to false.
- * 
+ * Payment method flags are cleared only when every student is prioritario;
+ * in a mixed family the sibling who pays keeps the chosen payment method.
+ *
  * @param {Object} params
  * @param {Object} params.economic - Raw economic form data
  * @param {number} params.colegiaturaAnual - Calculated annual fee
@@ -13,7 +24,8 @@
  * @param {number} params.montoCuota - Amount per installment
  * @param {Object} params.paymentMethod - Payment method flags (cheques, pagare, etc.)
  * @param {boolean} params.descuentoPlanilla - Payroll deduction flag
- * @param {boolean} params.prioritario - Priority/Scholarship flag
+ * @param {boolean} params.prioritario - True when at least one student is prioritario
+ * @param {boolean} [params.allPrioritario] - True when every student is prioritario (defaults to `prioritario`)
  * @param {Object} params.descuentoInfo - Discount information
  * @returns {Object} The sanitized patch object ready for the API
  */
@@ -25,11 +37,13 @@ export function buildEconomicPatch({
   paymentMethod,
   descuentoPlanilla,
   prioritario,
+  allPrioritario = prioritario,
   descuentoInfo
 }) {
-  // If prioritario is true, force all payment methods to false
+  // Only a fully exempt family has no payment method to record.
+  const exentoTotal = !!allPrioritario;
   const isPrioritario = !!prioritario;
-  
+
   return {
     // Economic data
     monto_matricula: Number(economic.monto_matricula) || 0,
@@ -37,15 +51,15 @@ export function buildEconomicPatch({
     cantidad_cuotas: cantidadCuotas,
     monto_cuota: montoCuota,
     dia_vencimiento: Number(economic.dia_vencimiento) || 0,
-    
-    // Payment methods - cleared if prioritario
-    forma_pago_cheques: isPrioritario ? false : (paymentMethod.cheques || false),
-    forma_pago_transferencia: isPrioritario ? false : (paymentMethod.transferencia || false),
-    forma_pago_efectivo: isPrioritario ? false : (paymentMethod.efectivo || false),
-    forma_pago_tarjeta: isPrioritario ? false : (paymentMethod.tarjeta || false),
-    forma_pago_pagare: isPrioritario ? false : (paymentMethod.pagare || false),
-    forma_pago_descuento_planilla: isPrioritario ? false : (descuentoPlanilla || false),
-    
+
+    // Payment methods - cleared only if every student is prioritario
+    forma_pago_cheques: exentoTotal ? false : (paymentMethod.cheques || false),
+    forma_pago_transferencia: exentoTotal ? false : (paymentMethod.transferencia || false),
+    forma_pago_efectivo: exentoTotal ? false : (paymentMethod.efectivo || false),
+    forma_pago_tarjeta: exentoTotal ? false : (paymentMethod.tarjeta || false),
+    forma_pago_pagare: exentoTotal ? false : (paymentMethod.pagare || false),
+    forma_pago_descuento_planilla: exentoTotal ? false : (descuentoPlanilla || false),
+
     prioritario: isPrioritario,
     porcentaje_descuento: descuentoInfo.porcentaje_descuento || 0,
     monto_total_descuento: descuentoInfo.monto_total_descuento || 0

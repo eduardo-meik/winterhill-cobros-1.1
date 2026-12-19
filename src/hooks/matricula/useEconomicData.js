@@ -4,7 +4,7 @@ import {
   getChequesForEnrollment,
   buildEnrollmentPaymentPlan,
 } from '../../services/matricula';
-import { buildEconomicPatch } from '../../utils/matriculaHelpers';
+import { buildEconomicPatch, PLAN_PAYMENT_METHOD_FLAG } from '../../utils/matriculaHelpers';
 import toast from 'react-hot-toast';
 
 /**
@@ -93,14 +93,28 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
       }));
     }
 
-    setPaymentMethod(prev => ({
-      ...prev,
-      cheques: meta.forma_pago_cheques ?? prev.cheques,
-      transferencia: meta.forma_pago_transferencia ?? prev.transferencia,
-      efectivo: meta.forma_pago_efectivo ?? prev.efectivo,
-      tarjeta: meta.forma_pago_tarjeta ?? prev.tarjeta,
-      pagare: meta.forma_pago_pagare ?? prev.pagare,
-    }));
+    const savedFlags = {
+      cheques: meta.forma_pago_cheques,
+      transferencia: meta.forma_pago_transferencia,
+      efectivo: meta.forma_pago_efectivo,
+      tarjeta: meta.forma_pago_tarjeta,
+      pagare: meta.forma_pago_pagare,
+    };
+    // Familias mixtas guardadas antes del arreglo: los flags quedaron todos en false aunque el
+    // plan tiene metodo de pago. Se recupera el metodo desde payment_plan.payment_method.
+    const planMethodFlag = !Object.values(savedFlags).some(Boolean)
+      ? PLAN_PAYMENT_METHOD_FLAG[String(meta.payment_plan?.payment_method || '').toUpperCase()]
+      : undefined;
+    setPaymentMethod(prev => (planMethodFlag
+      ? { cheques: false, transferencia: false, efectivo: false, tarjeta: false, pagare: false, [planMethodFlag]: true }
+      : {
+          ...prev,
+          cheques: savedFlags.cheques ?? prev.cheques,
+          transferencia: savedFlags.transferencia ?? prev.transferencia,
+          efectivo: savedFlags.efectivo ?? prev.efectivo,
+          tarjeta: savedFlags.tarjeta ?? prev.tarjeta,
+          pagare: savedFlags.pagare ?? prev.pagare,
+        }));
 
     if (typeof meta.forma_pago_descuento_planilla === 'boolean') {
       setDescuentoPlanilla(meta.forma_pago_descuento_planilla);
@@ -357,6 +371,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
       paymentMethod,
       descuentoPlanilla,
       prioritario,
+      allPrioritario,
       descuentoInfo,
     });
 
@@ -405,6 +420,7 @@ export function useEconomicData({ enrollment, students, year, availableYearCours
     enrollment,
     economic,
     prioritario,
+    allPrioritario,
     paymentMethod,
     descuentoPlanilla,
     descuentoInfo,

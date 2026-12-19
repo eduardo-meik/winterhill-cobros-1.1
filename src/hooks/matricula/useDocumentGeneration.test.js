@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useDocumentGeneration } from './useDocumentGeneration';
 import { sendEmailViaFunction } from '../../services/email';
-import { approveEnrollmentPaymentPlans, finalizeEnrollmentConfirm } from '../../services/matricula';
+import { approveEnrollmentPaymentPlans, finalizeEnrollmentConfirm, createPrestacionDocument, buildPrestacionPayload } from '../../services/matricula';
 
 jest.mock('../../services/matricula', () => ({
   mergeHtmlDocuments: jest.fn((documents) => documents.join('')),
@@ -11,6 +11,13 @@ jest.mock('../../services/matricula', () => ({
   approveEnrollmentPaymentPlans: jest.fn().mockResolvedValue(),
   fetchCurrentApprovedPlan: jest.fn().mockResolvedValue(null),
   syncEnrollmentStudentCourses: jest.fn().mockResolvedValue(),
+  assignEnrollmentFolio: jest.fn().mockResolvedValue('ENR-2027-0001'),
+  sha256: jest.fn().mockResolvedValue('hash-1'),
+  createPrestacionDocument: jest.fn().mockResolvedValue({ id: 'doc-1' }),
+  saveChequesForEnrollment: jest.fn().mockResolvedValue(),
+  buildPrestacionPayload: jest.fn((opts) => ({ ...opts })),
+  renderPrestacionWithAnnex: jest.fn((payload, opts) => `<html>CONTRATO[${payload.students.map((s) => s.id).join(',')}]+ANEXO:${opts?.annex || 'none'}</html>`),
+  renderSingleDocument: jest.fn((payload, type) => `<html>${type}[${payload.students.map((s) => s.id).join(',')}]</html>`),
   buildEnrollmentPaymentPlan: jest.fn(({ economic }) => {
     const cuotas = Math.max(0, Number(economic?.cantidad_cuotas) || 0);
     const total = Math.max(0, Number(economic?.colegiatura_anual) || 0);
@@ -310,4 +317,78 @@ test('un alumno prioritario queda sin cuotas y el hermano mantiene su plan', asy
   expect(plans.prioritario).toMatchObject({ n_cuotas: 0, monto_total: 0 });
   expect(plans.paga.n_cuotas).toBe(10);
   expect(plans.paga.monto_total).toBe(1000000);
+});
+
+test('familia mixta: contrato prioritario aparte y pagaré solo para el alumno que paga', async () => {
+  createPrestacionDocument.mockClear();
+  buildPrestacionPayload.mockClear();
+
+  const { result } = renderHook(() => useDocumentGeneration({
+    guardian: { id: 'guardian', first_name: 'Flavia', email: 'flavia@example.test' },
+    enrollment: { id: 'enrollment', year: 2027, meta: {} },
+    students: [
+      { id: 'exento', whole_name: 'ALUMNO PRIORITARIO' },
+      { id: 'paga', whole_name: 'ALUMNO QUE PAGA' },
+    ],
+    year: 2027,
+    economic: { colegiatura_anual: 1000000, cantidad_cuotas: 10, dia_vencimiento: 5 },
+    studentEconomicMap: {
+      exento: { prioritario: true, colegiatura_anual: '', cantidad_cuotas: '10' },
+      paga: { colegiatura_anual: '1000000', cantidad_cuotas: '10', monto_cuota: '100000' },
+    },
+    prioritario: true,
+    allPrioritario: false,
+    paymentMethod: { cheques: false, transferencia: false, efectivo: false, tarjeta: false, pagare: true },
+    descuentoPlanilla: false,
+    descuentoInfo: {},
+    cheques: [],
+    availableYearCourses: [],
+    aggregatedEconomicTotals: { totalMatricula: 0, totalColegiatura: 1000000, totalDescuento: 0, totalNeto: 1000000, cantidadCuotas: 10, diaVencimiento: 5 },
+    debtInfo: { total: 0, items: [] },
+    setEnrollment: jest.fn(),
+    setLoading: jest.fn(),
+    setStep: jest.fn(),
+    navigate: jest.fn(),
+  }));
+
+  await act(async () => { await result.current.handleGeneratePagare(); });
+
+  const parts = result.current.previewParts;
+  expect(parts.contractPrioritarioHtml).toBe('<html>contract[exento]</html>');
+  expect(parts.prioritarioHtml).toBe('<html>prioritario[exento]</html>');
+  expect(parts.contractHtml).toBe('<html>contract[paga]</html>');
+  expect(parts.pagareHtml).toBe('<html>pagare[paga]</html>');
+
+  // Cada contrato se arma solo con su grupo de alumnos.
+  const callOpts = buildPrestacionPayload.mock.calls.map(([opts]) => opts);
+  expect(callOpts.map((opts) => opts.students.map((s) => s.id).join(','))).toEqual(['paga', 'exento']);
+  expect(callOpts[0].paymentMethod.pagare).toBe(true);
+  expect(callOpts[1].paymentMethod).toBeUndefined();
+  expect(callOpts[1].economic).toEqual({});
+
+  // Se guardan los dos contratos: PRESTACION (con el pagaré del que paga) y PRESTACION_PRIORITARIO.
+  expect(createPrestacionDocument).toHaveBeenCalledTimes(2);
+  expect(createPrestacionDocument).toHaveBeenCalledWith(expect.objectContaining({ finalContent: '<html>CONTRATO[paga]+ANEXO:pagare</html>' }));
+  expect(createPrestacionDocument).toHaveBeenCalledWith(expect.objectContaining({ type: 'PRESTACION_PRIORITARIO', finalContent: '<html>contract[exento]</html>' }));
+
+  jest.useFakeTimers();
+  const print = jest.fn();
+  const write = jest.fn();
+  const openSpy = jest.spyOn(window, 'open').mockReturnValue({ document: { open: jest.fn(), write, close: jest.fn() }, focus: jest.fn(), print });
+  try {
+    await act(async () => result.current.handlePrint('contractPrioritario'));
+    const soloExento = write.mock.calls.map((call) => call[0]).join('');
+    expect(soloExento).toContain('contract[exento]');
+    expect(soloExento).not.toContain('paga');
+
+    write.mockClear();
+    await act(async () => result.current.handlePrint('all'));
+    const todo = write.mock.calls.map((call) => call[0]).join('');
+    expect(todo.indexOf('contract[exento]')).toBeLessThan(todo.indexOf('prioritario[exento]'));
+    expect(todo.indexOf('prioritario[exento]')).toBeLessThan(todo.indexOf('contract[paga]'));
+    expect(todo.indexOf('contract[paga]')).toBeLessThan(todo.indexOf('pagare[paga]'));
+  } finally {
+    openSpy.mockRestore();
+    jest.useRealTimers();
+  }
 });

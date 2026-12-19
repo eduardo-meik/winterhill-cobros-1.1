@@ -6,6 +6,7 @@ import type { GuardianIntakeRecord } from './guardianIntake';
 import { normalizeRun, validateRun, isRutFormatValid, formatRunDisplay } from '../utils/rut';
 import { escapeHtml } from '../utils/html';
 import { friendlyError } from '../utils/friendlyError';
+import { PLAN_PAYMENT_METHOD_FLAG } from '../utils/matriculaHelpers';
 
 // Types (lightweight to avoid adding global type deps now)
 export interface GuardianRecord {
@@ -866,7 +867,9 @@ export interface PrestacionPayload {
   guardian_estado_civil?: string;
   // Students
   students_table: string;
+  students_table_prioritarios?: string;
   students_list: string;
+  students_list_pagadores?: string;
   // Economic
   monto_matricula?: string | number;
   colegiatura_anual?: string | number;
@@ -975,8 +978,8 @@ export function buildPrestacionPayload(opts: {
   const yearFull = now.getFullYear();
   const fecha_actual = `${day} de ${month} del ${yearFull}`;
 
-  const studentsTable = (() => {
-    const rows = students.map((s, idx) => {
+  const buildStudentsTable = (list: StudentRecord[]) => {
+    const rows = list.map((s, idx) => {
       const cursoDisplay = s.curso_nombre || s.grade || s.nivel || s.curso || 'Sin curso asignado';
       return `<tr><td>${idx + 1}</td><td>${escapeHtml(s.whole_name || s.first_name || '')}</td><td>${escapeHtml(s.run || '')}</td><td>${escapeHtml(cursoDisplay)}</td></tr>`;
     }).join('');
@@ -988,9 +991,13 @@ export function buildPrestacionPayload(opts: {
       </thead>
       <tbody>${rows}</tbody>
     </table>`;
-  })();
+  };
 
+  const studentsTable = buildStudentsTable(students);
+  // El anexo Ley SEP lista solo a los prioritarios; el Pagaré y el Descuento, solo a quienes pagan.
+  const studentsTablePrioritarios = buildStudentsTable(prioritarioStudents);
   const studentsList = buildStudentsList(students, year);
+  const studentsListPagadores = buildStudentsList(students.filter(s => s.prioritario !== true), year);
 
   const formatCurrency = (value?: number | string) => {
     if (value === undefined || value === null || value === '') return '_______________';
@@ -1088,7 +1095,9 @@ export function buildPrestacionPayload(opts: {
     guardian_profesion: guardian.profesion || undefined,
     guardian_estado_civil: guardian.estado_civil || undefined,
     students_table: studentsTable,
+    students_table_prioritarios: studentsTablePrioritarios,
     students_list: studentsList,
+    students_list_pagadores: studentsListPagadores,
     todosPrioritarios,
     // Familia mixta: bullet con los alumnos prioritarios (exentos) dentro de la cláusula Séptimo.
     nota_prioritarios: hayPrioritarios && !todosPrioritarios
@@ -1413,8 +1422,21 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
   // Extract flags
   const prioritarioGlobal: boolean = !!meta?.prioritario;
   const descuentoPlanilla: boolean = !!meta?.forma_pago_descuento_planilla;
-  const pagaréSeleccionado: boolean = !!meta?.forma_pago_pagare;
-  const chequesSeleccionados: boolean = !!meta?.forma_pago_cheques;
+  const savedPaymentFlags: Record<string, boolean> = {
+    cheques: !!meta?.forma_pago_cheques,
+    transferencia: !!meta?.forma_pago_transferencia,
+    efectivo: !!meta?.forma_pago_efectivo,
+    tarjeta: !!meta?.forma_pago_tarjeta,
+    pagare: !!meta?.forma_pago_pagare,
+  };
+  // Familias mixtas guardadas antes del arreglo de formas de pago: los flags quedaron todos en
+  // false aunque el plan tiene metodo de pago; se recupera el metodo desde payment_plan.
+  const recoveredFlag = !Object.values(savedPaymentFlags).some(Boolean)
+    ? PLAN_PAYMENT_METHOD_FLAG[String(meta?.payment_plan?.payment_method || '').toUpperCase()]
+    : undefined;
+  if (recoveredFlag) savedPaymentFlags[recoveredFlag] = true;
+  const pagaréSeleccionado: boolean = savedPaymentFlags.pagare;
+  const chequesSeleccionados: boolean = savedPaymentFlags.cheques;
   const porcentaje_descuento: number | undefined = typeof meta?.porcentaje_descuento === 'number' ? meta.porcentaje_descuento : undefined;
 
   // Debt presence (only generate PAGARE_DEUDA if meaningful total > 0)
@@ -1486,6 +1508,7 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
   // Compute plan (centralized rules & precedence)
   const plan = computeEnrollmentDocumentPlan({
     prioritario: prioritarioAny,
+    todosPrioritarios,
     descuentoPlanilla,
     paymentMethod: { cheques: chequesSeleccionados, pagare: pagaréSeleccionado },
     debtTotal,
@@ -1494,9 +1517,9 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
   // Payment method flags for payload
   const paymentMethod = {
     cheques: chequesSeleccionados,
-    transferencia: !!meta?.forma_pago_transferencia,
-    efectivo: !!meta?.forma_pago_efectivo,
-    tarjeta: !!meta?.forma_pago_tarjeta,
+    transferencia: savedPaymentFlags.transferencia,
+    efectivo: savedPaymentFlags.efectivo,
+    tarjeta: savedPaymentFlags.tarjeta,
     pagare: pagaréSeleccionado,
   };
 
@@ -1510,17 +1533,29 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
     condiciones: meta?.descuento_condiciones || ''
   } : null;
 
-  // Build base payload (buildPrestacionPayload decide por alumno: exención o montos)
-  const prestacionPayload = buildPrestacionPayload({
+  const mixed = prioritarioAny && !todosPrioritarios;
+  const payingStudents = studentsForDocs.filter((s) => s.prioritario !== true);
+  const exemptStudents = studentsForDocs.filter((s) => s.prioritario === true);
+  const econFor = (list: typeof studentsForDocs) => {
+    const ids = new Set(list.map((s) => s.id));
+    return perStudentEconomic.filter((e) => ids.has(e.student_id));
+  };
+  const sharedOpts = {
     guardian,
     year: enrollment.year,
-    students: studentsForDocs,
-    economic,
     paymentPlan: (meta?.payment_plan || null) as any,
     paymentMethod,
     cheques: (chequesSeleccionados && Array.isArray(chequesArr)) ? chequesArr : undefined,
     descuento,
-    perStudentEconomic,
+  };
+
+  // PRESTACION: contrato de los alumnos que pagan (en familia mixta, solo ellos).
+  // Si todos son prioritarios, es el contrato exento.
+  const prestacionPayload = buildPrestacionPayload({
+    ...sharedOpts,
+    students: mixed ? payingStudents : studentsForDocs,
+    economic,
+    perStudentEconomic: mixed ? econFor(payingStudents) : perStudentEconomic,
   });
 
   // Determine annex inside prestacion (we only embed 'descuento' or 'pagare').
@@ -1542,15 +1577,38 @@ export async function ensureEnrollmentDocuments(ctx: AutoDocContext): Promise<vo
     contentHash: prestacionHash
   });
 
-  // PRIORITARIO annex as separate document (only if prioritario)
+  // Familia mixta: contrato exento aparte, solo con los alumnos prioritarios y sin anexos de pago.
+  let exemptPayload: PrestacionPayload | null = null;
+  if (plan.types.includes('PRESTACION_PRIORITARIO')) {
+    exemptPayload = buildPrestacionPayload({
+      ...sharedOpts,
+      students: exemptStudents,
+      economic: { dia_vencimiento: economic.dia_vencimiento },
+      paymentMethod: undefined,
+      cheques: undefined,
+      descuento: null,
+      perStudentEconomic: econFor(exemptStudents),
+    });
+    const exemptHtml = renderPrestacionWithAnnex(exemptPayload, { annex: null });
+    const exemptHash = await sha256(exemptHtml);
+    await upsertEnrollmentDocument({
+      enrollmentId: enrollment.id,
+      type: 'PRESTACION_PRIORITARIO',
+      finalContent: exemptHtml,
+      payload: exemptPayload,
+      contentHash: exemptHash
+    });
+  }
+
+  // PRIORITARIO annex as separate document (only if prioritario); lists only the exempt students.
   if (plan.types.includes('PRIORITARIO')) {
-    const prioritarioHtml = renderTemplate(templates.prioritario, prestacionPayload);
+    const prioritarioHtml = renderTemplate(templates.prioritario, exemptPayload || prestacionPayload);
     const prioritarioHash = await sha256(prioritarioHtml);
     await upsertEnrollmentDocument({
       enrollmentId: enrollment.id,
       type: 'PRIORITARIO',
       finalContent: prioritarioHtml,
-      payload: prestacionPayload,
+      payload: exemptPayload || prestacionPayload,
       contentHash: prioritarioHash
     });
   }
@@ -1643,13 +1701,15 @@ export async function createPrestacionDocument(params: {
   payload: PrestacionPayload;
   finalContent: string;
   contentHash?: string;
+  type?: 'PRESTACION' | 'PRESTACION_PRIORITARIO';
 }): Promise<EnrollmentDocumentRecord | null> {
   const { enrollmentId, payload, finalContent, contentHash } = params;
+  const type = params.type || 'PRESTACION';
   try {
     toast.loading('Generando contrato...', { id: 'prestacion-generation' });
     const insertObj: any = {
       enrollment_id: enrollmentId,
-      type: 'PRESTACION',
+      type,
       template_version: 1,
       status: 'generated',
       generated_payload: payload,
@@ -1686,7 +1746,7 @@ export async function createPrestacionDocument(params: {
       try {
         const minimal: any = {
           enrollment_id: enrollmentId,
-          type: 'PRESTACION',
+          type,
           status: 'generated',
           generated_payload: payload
         };
@@ -1834,7 +1894,7 @@ export async function saveChequesForEnrollment(params: {
 
 // 7. Render template with placeholders {{key}}
 export function renderTemplate(raw: string, payload: Record<string, any>): string {
-  const htmlFragments = ['students_table', 'students_list', 'cheques_table', 'cheque_info', 'nota_prioritarios'];
+  const htmlFragments = ['students_table', 'students_table_prioritarios', 'students_list', 'students_list_pagadores', 'cheques_table', 'cheque_info', 'nota_prioritarios'];
   // Bloques condicionales simples (sin anidar): {{#if clave}}...{{else}}...{{/if}}
   const withConditionals = raw
     .replace(/{{\s*#if\s+([a-zA-Z0-9_]+)\s*}}([\s\S]*?){{\s*else\s*}}([\s\S]*?){{\s*\/if\s*}}/g,

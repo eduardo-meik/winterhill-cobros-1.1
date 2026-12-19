@@ -45,4 +45,22 @@ describe('computeEnrollmentDocumentPlan', () => {
     const plan2 = computeEnrollmentDocumentPlan({ prioritario: true, debtTotal: 1 });
     expect(plan2.types).toEqual(expect.arrayContaining(['PRESTACION','PRIORITARIO','PAGARE_DEUDA']));
   });
+
+  it('mixed family: adds PRESTACION_PRIORITARIO and keeps the payment annex', () => {
+    const plan = computeEnrollmentDocumentPlan({ prioritario: true, todosPrioritarios: false, paymentMethod: { pagare: true } });
+    expect(plan.types).toEqual(expect.arrayContaining(['PRESTACION', 'PRESTACION_PRIORITARIO', 'PRIORITARIO']));
+    expect(plan.prestacionAnnex).toBe('pagare');
+  });
+
+  it('mixed family: descuento wins over pagare', () => {
+    const plan = computeEnrollmentDocumentPlan({ prioritario: true, todosPrioritarios: false, descuentoPlanilla: true, paymentMethod: { pagare: true } });
+    expect(plan.prestacionAnnex).toBe('descuento');
+    expect(plan.types).toContain('PRESTACION_PRIORITARIO');
+  });
+
+  it('all prioritario: no separate contract and no payment annex', () => {
+    const plan = computeEnrollmentDocumentPlan({ prioritario: true, todosPrioritarios: true, paymentMethod: { pagare: true } });
+    expect(plan.types).toEqual(['PRESTACION', 'PRIORITARIO']);
+    expect(plan.prestacionAnnex).toBeNull();
+  });
 });

@@ -98,6 +98,16 @@ export function PreviewStep({
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-medium text-gray-700 dark:text-gray-200">Documento a visualizar:</span>
+                {previewParts.contractPrioritarioHtml && (
+                  <button
+                    type="button"
+                    className={`px-2 py-1 rounded border text-xs ${previewParts.selected === 'contractPrioritario' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700'}`}
+                    onClick={() => setPreviewParts(p => ({ ...p, selected: 'contractPrioritario' }))}
+                    disabled={previewParts.excluded?.contractPrioritario}
+                  >
+                    Contrato Prioritario (Ley SEP)
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`px-2 py-1 rounded border text-xs ${previewParts.selected === 'contract' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700'}`}
@@ -142,6 +152,7 @@ export function PreviewStep({
                 <div className="border-2 border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 shadow-lg">
                   {(() => {
                     let currentHtml = previewParts.contractHtml;
+                    if (previewParts.selected === 'contractPrioritario') currentHtml = previewParts.contractPrioritarioHtml || previewParts.contractHtml;
                     if (previewParts.selected === 'pagare') currentHtml = previewParts.pagareHtml || previewParts.contractHtml;
                     if (previewParts.selected === 'descuento') currentHtml = previewParts.descuentoHtml || previewParts.contractHtml;
                     if (previewParts.selected === 'prioritario') currentHtml = previewParts.prioritarioHtml || previewParts.contractHtml;
@@ -174,6 +185,9 @@ export function PreviewStep({
                   <Button variant="default" onClick={handleDownloadPDF} disabled={loading} className="bg-blue-600 hover:bg-blue-700 text-white">
                     📥 Descargar Todo (Bundle)
                   </Button>
+                  {previewParts.contractPrioritarioHtml && (
+                    <Button variant="outline" onClick={() => handlePrint('contractPrioritario')} disabled={loading}>🖨️ Imprimir Contrato Prioritario</Button>
+                  )}
                   <Button variant="outline" onClick={() => handlePrint('contract')} disabled={loading}>🖨️ Imprimir Contrato</Button>
                   {previewParts.pagareHtml && !allPrioritario && (
                     <Button variant="outline" onClick={() => handlePrint('pagare')} disabled={loading}>🖨️ Imprimir Pagaré</Button>
@@ -182,7 +196,7 @@ export function PreviewStep({
                     <Button variant="outline" onClick={() => handlePrint('prioritario')} disabled={loading}>🖨️ Imprimir Anexo Prioritario</Button>
                   )}
                   <Button variant="outline" onClick={() => handlePrint('all')} disabled={loading}>
-                    🖨️ Imprimir {((previewParts.pagareHtml && !allPrioritario) || (previewParts.prioritarioHtml && prioritario)) ? 'Ambos' : 'Todo'}
+                    🖨️ Imprimir {(previewParts.contractPrioritarioHtml || !((previewParts.pagareHtml && !allPrioritario) || (previewParts.prioritarioHtml && prioritario))) ? 'Todo' : 'Ambos'}
                   </Button>
                   <Button variant="outline" onClick={handleSendPagareEmail} disabled={loading || sendingPagare || !guardian?.email} title={!guardian?.email ? 'Apoderado sin email' : ''}>
                     {sendingPagare ? 'Enviando…' : 'Enviar por correo'}
@@ -200,6 +214,9 @@ export function PreviewStep({
                 {/* Individual Downloads */}
                 <div className="flex gap-2 items-center pt-2 border-t border-blue-200 dark:border-blue-700">
                   <span className="text-xs text-blue-700 dark:text-blue-300 font-medium">Descargas individuales:</span>
+                  {previewParts.contractPrioritarioHtml && (
+                    <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('contractPrioritario')} disabled={loading}>📄 Contrato Prioritario</Button>
+                  )}
                   <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('contract')} disabled={loading}>📄 Contrato</Button>
                   {!allPrioritario && paymentMethod.pagare && (
                     <Button variant="outline" size="xs" onClick={() => handleDownloadIndividualPDF('pagare')} disabled={loading}>📜 Pagaré</Button>
@@ -215,6 +232,24 @@ export function PreviewStep({
                 {/* Include/exclude toggles */}
                 <div className="flex flex-wrap gap-2 items-center pt-2 border-t border-blue-200 dark:border-blue-700 mt-2">
                   <span className="text-xs text-blue-700 dark:text-blue-300 font-medium">Incluir en vista previa:</span>
+                  {previewParts.contractPrioritarioHtml && (
+                    <label className="flex items-center gap-1 text-[11px]">
+                      <input
+                        type="checkbox"
+                        checked={!previewParts.excluded?.contractPrioritario}
+                        onChange={e => {
+                          const checked = e.target.checked;
+                          setPreviewParts(p => {
+                            const nextExcluded = { ...(p?.excluded || {}), contractPrioritario: !checked };
+                            let nextSelected = p?.selected || 'contract';
+                            if (!checked && p?.selected === 'contractPrioritario') nextSelected = 'contract';
+                            return { ...p, excluded: nextExcluded, selected: nextSelected };
+                          });
+                        }}
+                      />
+                      <span>Contrato Prioritario</span>
+                    </label>
+                  )}
                   <label className="flex items-center gap-1 text-[11px]">
                     <input
                       type="checkbox"

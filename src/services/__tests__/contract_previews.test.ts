@@ -274,11 +274,11 @@ describe('Contrato de Prestación + anexos', () => {
     expect(html).not.toContain('{{');
   });
 
-  it('genera el anexo prioritario como documento individual', () => {
+  it('el anexo prioritario lista solo a los alumnos prioritarios', () => {
     const payload = buildPrestacionPayload({
       guardian,
       year: 2025,
-      students,
+      students: [{ ...students[0], prioritario: true }, { ...students[1], prioritario: false }],
       economic: undefined,
       paymentMethod: undefined,
     });
@@ -288,6 +288,26 @@ describe('Contrato de Prestación + anexos', () => {
     expect(prioritario).toContain('Anexo Prioritario / Ley SEP');
     expect(prioritario).toContain('Ana González');
     expect(prioritario).toContain('Alumno Uno');
+    expect(prioritario).not.toContain('Alumno Dos');
+  });
+
+  it('el pagaré y el anexo de descuento listan solo a los alumnos que pagan', () => {
+    const payload = buildPrestacionPayload({
+      guardian,
+      year: 2027,
+      students: [{ ...students[0], prioritario: true }, { ...students[1], prioritario: false }],
+      economic,
+      paymentMethod: { pagare: true },
+      descuento: { porcentaje: 10, motivo: 'Beca', condiciones: '' },
+    });
+
+    const pagare = renderSingleDocument(payload, 'pagare');
+    expect(pagare).toContain('Alumno Dos');
+    expect(pagare).not.toContain('Alumno Uno');
+
+    const descuento = renderSingleDocument(payload, 'descuento');
+    expect(descuento).toContain('Alumno Dos');
+    expect(descuento).not.toContain('Alumno Uno');
   });
 
   it.each(scenarios)('genera %s', (scenario) => {
