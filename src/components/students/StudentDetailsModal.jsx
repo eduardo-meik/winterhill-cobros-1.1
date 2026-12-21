@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@headlessui/react';
 import { format } from 'date-fns';
+import { useCursosQuery } from '../../hooks/queries/useCursosQuery';
 import { Card } from '../ui/Card';
 import { TabsContainer, TabButton } from '../ui/Tabs';
 import { StudentFormModal } from './StudentFormModal';
@@ -13,15 +14,26 @@ import { deriveStudentStatusFromRecord, getStudentStatusLabel, normalizeRepiteVa
 
 const formatDate = (dateString) => {
   if (!dateString) return 'No especificada';
-  
-  const date = new Date(dateString);
+
+  const raw = String(dateString);
+  // Date-only strings parse as UTC; anchor them to local midnight to avoid a one-day shift.
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : new Date(dateString);
   if (isNaN(date.getTime())) return 'Fecha inválida';
-  
+
   return format(date, 'dd/MM/yyyy');
+};
+
+const toDateInputValue = (value) => {
+  if (!value) return '';
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? '' : format(date, 'yyyy-MM-dd');
 };
 
 export function StudentDetailsModal({ student, onClose, onSuccess }) { 
   const { updateStudent } = useStudentMutations();
+  const { data: cursos = [] } = useCursosQuery();
   if (!student) return null;
 
   const [isEditing, setIsEditing] = useState(false);
@@ -186,7 +198,11 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
 
   const handleFieldEditClick = (fieldKey, currentValue) => {
     setEditingFieldKey(fieldKey);
-    setFieldEditValue(currentValue || '');
+    setFieldEditValue(
+      fieldKey.startsWith('fecha_')
+        ? toDateInputValue(currentValue)
+        : (currentValue ?? '')
+    );
     if (isEditing) {
       setIsEditing(false); // Cancel full edit mode if starting inline edit
     }
@@ -215,19 +231,22 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
     }
 
     // Prevent saving if value hasn't changed
-    let originalValue = student[fieldKey];
-    if (fieldKey.startsWith('fecha_') && originalValue) {
-      // Dates from DB might be full ISO strings, compare with formatted or re-parsed input
-      originalValue = format(new Date(originalValue), 'yyyy-MM-dd');
-    }
-    if (fieldEditValue === (originalValue || '')) {
+    const originalRaw = fieldKey === 'curso'
+      ? (student.curso && typeof student.curso === 'object' ? student.curso.id : student.curso)
+      : student[fieldKey];
+    const originalValue = fieldKey.startsWith('fecha_')
+      ? toDateInputValue(originalRaw)
+      : (originalRaw ?? '');
+    if (fieldEditValue === originalValue) {
       handleFieldCancel();
       return;
     }
 
+    const valueToSave = fieldKey.startsWith('fecha_') && !fieldEditValue ? null : fieldEditValue;
+
     setIsSavingField(true);
     try {
-      await updateStudent.mutateAsync({ id: student.id, data: { [fieldKey]: fieldEditValue } });
+      await updateStudent.mutateAsync({ id: student.id, data: { [fieldKey]: valueToSave } });
       toast.success(`${label} actualizado exitosamente.`);
       onSuccess?.(); 
       handleFieldCancel();
@@ -239,21 +258,25 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
     }
   };
 
+  const matchedCurso = student.curso && typeof student.curso === 'object'
+    ? student.curso
+    : cursos.find(c => c.id === student.curso) || cursos.find(c => c.nom_curso === student.nom_curso);
+  const cursoId = matchedCurso?.id ?? null;
+  const cursoNombre = matchedCurso?.nom_curso || student.nom_curso;
+  const cursoYear = matchedCurso?.year_academico;
+  const cursoOptions = cursos
+    .filter(c => !cursoYear || c.year_academico === cursoYear)
+    .map(c => ({ value: c.id, label: c.nom_curso }));
+
   const renderDetailItem = (label, fieldKey, value, inputType = 'text', options = []) => {
     const isCurrentlyEditingThisField = editingFieldKey === fieldKey;
     let displayValue = value;
-    if (fieldKey.startsWith('fecha_') && value) {
-      displayValue = formatDate(value); // Use existing formatDate for display
+    if (inputType === 'date' && value) {
+      displayValue = formatDate(value);
     }
 
     if (isCurrentlyEditingThisField) {
-      let currentEditValue = fieldEditValue;
-      if (inputType === 'date' && fieldEditValue) {
-        // Ensure date input gets yyyy-MM-dd
-        try {
-          currentEditValue = format(new Date(fieldEditValue), 'yyyy-MM-dd');
-        } catch (e) { /* ignore if date is not valid yet */ }
-      }
+      const currentEditValue = fieldEditValue;
 
       return (
         <div className="space-y-1 col-span-2 sm:col-span-1">
@@ -281,18 +304,18 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
                 autoFocus
               />
             )}
-            <button onClick={() => handleFieldSave(fieldKey, label)} disabled={isSavingField} className="p-1 text-green-500 hover:text-green-700 disabled:opacity-50">
+            <button onClick={() => handleFieldSave(fieldKey, label)} disabled={isSavingField} aria-label={`Guardar ${label}`} className="p-1 text-green-500 hover:text-green-700 disabled:opacity-50">
               {isSavingField ? 
                 <svg className="animate-spin h-5 w-5 text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
                 :
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> // Checkmark
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
               }
             </button>
-            <button onClick={handleFieldCancel} disabled={isSavingField} className="p-1 text-red-500 hover:text-red-700 disabled:opacity-50">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg> // X mark
+            <button onClick={handleFieldCancel} disabled={isSavingField} aria-label={`Cancelar ${label}`} className="p-1 text-red-500 hover:text-red-700 disabled:opacity-50">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
           </div>
         </div>
@@ -306,7 +329,7 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
           <span>{displayValue || 'No especificado'}</span>
           {!isEditing && (
             <button
-              onClick={() => handleFieldEditClick(fieldKey, student[fieldKey])}
+              onClick={() => handleFieldEditClick(fieldKey, fieldKey === 'curso' ? cursoId : student[fieldKey])}
               disabled={editingFieldKey !== null && editingFieldKey !== fieldKey}
               className="p-1 text-gray-400 hover:text-primary opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity disabled:opacity-30 disabled:cursor-not-allowed"
               aria-label={`Editar ${label}`}
@@ -395,12 +418,12 @@ export function StudentDetailsModal({ student, onClose, onSuccess }) {
               <div className="mt-4">
               {/* Student details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {renderDetailItem('Curso', 'curso', student.curso?.nom_curso, 'text')} {/* Assuming curso is an object, might need specific handling if ID is stored */}
+                {renderDetailItem('Curso', 'curso', cursoNombre, 'select', cursoOptions)}
                 {renderDetailItem('Nombre Social', 'nombre_social', student.nombre_social, 'text')}
                 {renderDetailItem('Estado', 'fecha_retiro', friendlyStatus, 'select', [
                   { value: '', label: 'Confirmado' },
-                  { value: new Date().toISOString().split('T')[0], label: 'Retirado' }
-                ])} {/* This needs careful handling for 'active' vs 'retired' state based on fecha_retiro */}
+                  { value: toDateInputValue(student.fecha_retiro) || toDateInputValue(new Date()), label: 'Retirado' }
+                ])}
                 {renderDetailItem('Fecha de Matrícula', 'fecha_matricula', student.fecha_matricula, 'date')}
                 <div className="space-y-1 col-span-2 sm:col-span-1">
                   <dt className="text-sm text-gray-500 dark:text-gray-400">¿Repite el curso?</dt>
