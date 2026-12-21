@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { supabase } from '../../services/supabase';
 import toast from 'react-hot-toast';
 
 interface ResetPasswordForm {
@@ -19,29 +20,19 @@ export function ResetPasswordPage() {
   const password = watch('password');
 
   useEffect(() => {
-    // Check for token in URL hash (standard Supabase format)
-    const hash = window.location.hash;
-    let accessToken = null;
-    
-    if (hash) {
-      const params = new URLSearchParams(hash.substring(1));
-      accessToken = params.get('access_token');
-    }
-    
-    // Also check for token in query parameters (backup format)
-    if (!accessToken) {
-      const searchParams = new URLSearchParams(window.location.search);
-      accessToken = searchParams.get('token');
-    }
-    
-    if (!accessToken) {
-      toast.error('Token inválido o expirado. Por favor, solicita un nuevo enlace de recuperación.');
-      navigate('/forgot-password');
-    } else {
+    let active = true;
+    // El cliente canjea el ?code= del enlace (PKCE) y guarda la sesión al inicializar; getSession espera ese canje.
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!active) return;
+      if (!session) {
+        toast.error('El enlace de recuperación no es válido o expiró. Solicita uno nuevo desde este mismo navegador.');
+        navigate('/forgot-password', { replace: true });
+        return;
+      }
       setIsValidToken(true);
-      // Clear the URL to remove sensitive token information
       window.history.replaceState({}, document.title, '/reset-password');
-    }
+    });
+    return () => { active = false; };
   }, [navigate]);
 
   const onSubmit = async (data: ResetPasswordForm) => {

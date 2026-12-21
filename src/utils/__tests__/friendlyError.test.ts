@@ -19,6 +19,8 @@ describe('friendlyError', () => {
     expect(friendlyError('Edge Function returned a non-2xx status code')).toContain('servicio de correo');
     expect(friendlyError("Invalid 'to' email")).toContain('correo del apoderado');
     expect(friendlyError('Email provider not configured. Missing: EMAIL_API_KEY')).toContain('servicio de correo no está disponible');
+    expect(friendlyError('Email address not authorized')).toContain('servicio de correo no está disponible');
+    expect(friendlyError('Email rate limit exceeded')).toContain('Demasiados intentos');
     expect(friendlyError('Remote PDF service error: 500')).toContain('documento PDF');
   });
 

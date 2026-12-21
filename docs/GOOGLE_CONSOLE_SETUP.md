@@ -1,61 +1,66 @@
-# Google Cloud Console Setup - Step by Step Guide
+﻿# Google Cloud Console: registrar la app OAuth (Google Auth Platform)
 
-## Step 1: Create/Access Google Cloud Project
+Guía para el proyecto Supabase `yeotpplgerfpxviqazrn`, usado en `https://gestion.colegiowinterhill.cl` y en local (`http://localhost:5173`).
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Either create a new project or select an existing one
-3. Make note of your project ID
+> La "API de Google+" ya no existe y no se necesita; ignórala si aparece en guías antiguas.
 
-## Step 2: Enable Google+ API (if needed)
+## 1. Wizard "Registrar una app para APIs o 'Iniciar sesión con Google' (OAuth)"
 
-1. In the Google Cloud Console, go to "APIs & Services" > "Library"
-2. Search for "Google+ API" 
-3. Click on it and enable it (if not already enabled)
+En [Google Auth Platform](https://console.cloud.google.com/auth/overview) del proyecto de Google Cloud que corresponda:
 
-## Step 3: Configure OAuth Consent Screen
+| Campo | Valor |
+| --- | --- |
+| Nombre de la app | `Winterhill Cobros` |
+| Correo de asistencia del usuario | correo del administrador |
+| Público (Audience) | **Externo** (los apoderados usan cuentas Gmail personales; "Interno" solo sirve para cuentas del mismo Google Workspace) |
+| Información de contacto | correo del administrador |
 
-1. Go to "APIs & Services" > "OAuth consent screen"
-2. Choose "External" for user type (unless you have a Google Workspace)
-3. Fill in the required information:
-   - **App name**: `Winterhill Cobros` (or your preferred name)
-   - **User support email**: Your email address
-   - **App logo**: Upload your app logo (optional but recommended)
-   - **App domain**: Leave blank for now (add your production domain later)
-   - **Authorized domains**: 
-     - Add `supabase.co` 
-     - Add your production domain when you have one
-   - **Developer contact information**: Your email address
+Dominios autorizados (si el wizard los pide): `colegiowinterhill.cl` y `supabase.co`.
 
-4. Click "Save and Continue"
-5. On "Scopes" page, click "Save and Continue" (default scopes are fine)
-6. On "Test users" page, add your email for testing, then "Save and Continue"
+## 2. Acceso a datos (Data Access)
 
-## Step 4: Create OAuth 2.0 Credentials
+Agregar permisos `userinfo.email` y `userinfo.profile` (es lo que Supabase pide para obtener email y nombre; `openid` se incluye solo). Guardar.
 
-1. Go to "APIs & Services" > "Credentials"
-2. Click "Create Credentials" > "OAuth 2.0 Client ID"
-3. Choose "Web application"
-4. Set the name: `Winterhill Cobros Web Client`
-5. **Authorized JavaScript origins**: Add these URLs:
-   - `http://localhost:5173` (for development)
-   - `http://localhost:5174` (alternative dev port)
-   - Your production domain when ready (e.g., `https://yourapp.com`)
+## 3. Crear el cliente OAuth
 
-6. **Authorized redirect URIs**: Add these URLs:
-   - For development: `http://localhost:5173/auth/callback`
-   - For development: `http://localhost:5174/auth/callback`
-   - **MOST IMPORTANT**: `https://YOUR_SUPABASE_PROJECT_ID.supabase.co/auth/v1/callback`
-   
-   Replace `YOUR_SUPABASE_PROJECT_ID` with your actual Supabase project ID
+Clientes → Crear cliente → Tipo de aplicación: **Aplicación web**. Nombre: `Winterhill Cobros Web`.
 
-7. Click "Create"
-8. **COPY AND SAVE**: 
-   - Client ID (you'll need this)
-   - Client Secret (you'll need this for Supabase)
+- Orígenes de JavaScript autorizados:
+  - `https://gestion.colegiowinterhill.cl`
+  - `http://localhost:5173`
+- URI de redireccionamiento autorizados:
+  - `https://yeotpplgerfpxviqazrn.supabase.co/auth/v1/callback` (el único obligatorio: Google devuelve el login a Supabase, y Supabase lo redirige a `/auth/callback` de la app)
 
-## What you'll need for the next step:
-- ✅ Google Client ID
-- ✅ Google Client Secret  
-- ✅ Your Supabase Project URL
+Crear y copiar **ID de cliente** y **Secreto de cliente**. El secreto no va en el repo ni en variables `VITE_*`: va solo en Supabase.
 
-## Next: Configure Supabase (see next guide)
+## 4. Pegar las credenciales en Supabase
+
+Supabase Dashboard (proyecto `yeotpplgerfpxviqazrn`) → Authentication → Sign In / Providers → Google:
+
+- Habilitar, pegar Client ID y Client Secret, guardar.
+
+Authentication → URL Configuration:
+
+- Site URL: `https://gestion.colegiowinterhill.cl`
+- Redirect URLs: `https://gestion.colegiowinterhill.cl/auth/callback`, `http://localhost:5173/auth/callback`, `http://localhost:5174/auth/callback`
+
+## 5. Actualizar `VITE_GOOGLE_CLIENT_ID`
+
+Si el cliente es nuevo, reemplazar el valor anterior (`14877592509-...`) en `.env`, `.env.local` y en Vercel (Settings → Environment Variables, Production y Preview), luego redeploy.
+
+La app solo usa esta variable para mostrar u ocultar el botón; el login real lo hace Supabase con el cliente que tiene configurado.
+
+## 6. Publicar
+
+Si la audiencia queda en "Pruebas", solo pueden entrar los usuarios de prueba (máx. 100). Para apoderados reales: Audiencia → "Publicar app". Con solo `email` y `profile` no requiere verificación de Google.
+
+## Probar
+
+`npm run dev` → `/login` → "Continuar con Google" → debe volver a `/auth/callback` con sesión iniciada.
+
+En desarrollo local `VITE_SITE_URL` debe ser `http://localhost:5173` para volver a local; si apunta a producción, la sesión termina en producción.
+
+## Referencia: configuración actual
+
+- Supabase usa el cliente OAuth `461081887924-...` (configurado en el dashboard); el login por protocolo ya responde y Google acepta el redirect URI.
+- El `VITE_GOOGLE_CLIENT_ID` del repo (`14877592509-...`) es distinto y solo actúa como interruptor del botón.

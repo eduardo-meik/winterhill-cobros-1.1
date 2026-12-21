@@ -31,12 +31,16 @@ Audit and limits
 Do NOT keep provider tokens in the frontend
 - Never expose provider secrets in VITE_* variables. Move them to function secrets as above. Remove `VITE_MAILTRAP_API_TOKEN` from your `.env` and keep tokens out of source control.
 
-SMTP for Supabase Auth (optional)
-- This is unrelated to transactional emails above. If you want Supabase Auth emails (confirm/reset) to go through Mailtrap SMTP:
+SMTP for Supabase Auth (required for password recovery)
+- This is unrelated to transactional emails above. Supabase Auth sends recovery/invite emails with its own mailer, not with `send-email`.
+- With the built-in mailer Supabase only delivers to addresses of the project's team (others fail with "Email address not authorized") and sends at most 2 emails per hour, so password recovery fails for apoderados and staff with a generic error. Configure your own SMTP:
+  - Supabase Dashboard → Authentication → Emails → SMTP Settings → Enable custom SMTP
   - Host: live.smtp.mailtrap.io
   - Port: 587 (STARTTLS)
   - Username: apismtp@mailtrap.io
   - Password: <your_mailtrap_api_token>
   - Sender email: soporte@colegiowinterhill.cl (must be verified domain)
   - Sender name: e.g. "Gestión Winterhill"
-  If it fails, check Mailtrap logs, ensure SPF/DKIM are verified, and verify that it is Mailtrap Email Sending (not Sandbox).
+  With custom SMTP the Auth email limit becomes 30 per hour (Authentication → Rate Limits).
+- Also add `https://gestion.colegiowinterhill.cl/reset-password` (and `http://localhost:5173/reset-password` for local development) to Authentication → URL Configuration → Redirect URLs.
+- If it fails, check Mailtrap logs, ensure SPF/DKIM are verified, and verify that it is Mailtrap Email Sending (not Sandbox).

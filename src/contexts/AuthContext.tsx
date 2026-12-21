@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { User as SupabaseUser } from '@supabase/supabase-js';
-import { supabase, signInWithGoogle } from '../services/supabase';
+import { supabase, signInWithGoogle, authRedirectUrl } from '../services/supabase';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import Logger from '../services/logger'; 
@@ -283,20 +283,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setState(prev => ({ ...prev, loading: true }));
     const fallbackMessage = 'No se pudo enviar el correo de recuperación. Verifique que el correo esté bien escrito y su conexión a internet, e intente nuevamente.';
     try {
-      // supabase-js adds the project apikey (and the caller token when present),
-      // which the deployed function needs because JWT verification is enabled.
-      const { data: result, error } = await supabase.functions.invoke('password-recovery', {
-        body: { email },
+      // Directo a Supabase Auth (flowType pkce): el enlace vuelve con ?code= y el verificador queda en este navegador.
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: authRedirectUrl('/reset-password'),
       });
 
-      if (error || result?.error) {
-        const rawError = result?.error || error;
-        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error calling password-recovery function for ${email}: ${rawError?.message || rawError}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, errorDetails: result?.error });
-        throw rawError instanceof Error ? rawError : new Error(String(rawError || ''));
+      if (error) {
+        Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `Error requesting password reset for ${email}: ${error.message}`, undefined, 'resetPassword', { level: 'ERROR', area: 'AUTH', email, error });
+        throw error;
       }
       
       Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_SUCCESS, `Password reset email initiated successfully for: ${email}`, undefined, 'resetPassword', { level: 'INFO', area: 'AUTH', email });
-      toast.success(result?.message || 'Si el correo existe, recibirás un enlace para restablecer tu contraseña.');
+      toast.success('Si el correo existe, recibirás un enlace para restablecer tu contraseña.');
 
     } catch (error: any) { 
       Logger.getInstance().log(LogCode.AUTH_PASSWORD_RESET_FAILED, `AuthContext resetPassword catch block for ${email}: ${error?.message || error}`, undefined, 'resetPasswordCatch', { level: 'ERROR', area: 'AUTH', email, errorDetails: error?.message });

@@ -1,5 +1,6 @@
 // @jest-environment jsdom
-import { render, waitFor, act } from '@testing-library/react';
+import { render, waitFor, act, fireEvent } from '@testing-library/react';
+import toast from 'react-hot-toast';
 import { AuthProvider, useAuth } from '../AuthContext';
 
 const SESSION = { access_token: 'token-1', user: { id: 'u1' } };
@@ -8,6 +9,7 @@ const USER = { id: 'u1', email: 'staff@colegio.cl', created_at: '2026-01-01T00:0
 const mockGetSession = jest.fn();
 const mockGetUser = jest.fn();
 const mockOnAuthStateChange = jest.fn();
+const mockResetPasswordForEmail = jest.fn();
 const mockSingle = jest.fn();
 let navigateMock = jest.fn();
 
@@ -24,10 +26,12 @@ jest.mock('../../services/supabase', () => {
         getSession: (...args) => mockGetSession(...args),
         getUser: (...args) => mockGetUser(...args),
         onAuthStateChange: (...args) => mockOnAuthStateChange(...args),
+        resetPasswordForEmail: (...args) => mockResetPasswordForEmail(...args),
       },
       from: () => builder,
     },
     signInWithGoogle: jest.fn(),
+    authRedirectUrl: (path) => `https://app.example.test${path}`,
   };
 });
 
@@ -76,5 +80,35 @@ describe('AuthProvider', () => {
     expect(mockGetSession).toHaveBeenCalledTimes(1);
     expect(mockGetUser).toHaveBeenCalledTimes(1);
     expect(mockSingle).toHaveBeenCalledTimes(1);
+  });
+
+  it('solicita la recuperación directo a Supabase Auth con el redirect de la app', async () => {
+    mockResetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+    function ResetProbe() {
+      const { resetPassword } = useAuth();
+      return <button onClick={() => resetPassword('familia@colegio.cl')}>recuperar</button>;
+    }
+    const { getByText } = render(<AuthProvider><ResetProbe /></AuthProvider>);
+
+    fireEvent.click(getByText('recuperar'));
+
+    await waitFor(() => expect(mockResetPasswordForEmail).toHaveBeenCalledWith('familia@colegio.cl', {
+      redirectTo: 'https://app.example.test/reset-password',
+    }));
+  });
+
+  it('muestra un aviso cuando Supabase rechaza el envío', async () => {
+    mockResetPasswordForEmail.mockResolvedValue({ data: null, error: new Error('Email address not authorized') });
+    const errorSpy = jest.spyOn(toast, 'error');
+    function ResetProbe() {
+      const { resetPassword } = useAuth();
+      return <button onClick={() => resetPassword('familia@colegio.cl')}>recuperar</button>;
+    }
+    const { getByText } = render(<AuthProvider><ResetProbe /></AuthProvider>);
+
+    fireEvent.click(getByText('recuperar'));
+
+    await waitFor(() => expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('No se pudo enviar el correo')));
+    errorSpy.mockRestore();
   });
 });

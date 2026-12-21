@@ -47,6 +47,9 @@ export const supabase = createClient(
   }
 );
 
+// Use the configured site URL or fallback to window.location.origin
+export const authRedirectUrl = (path: string) => `${siteUrl || window.location.origin}${path}`;
+
 // Add Google Auth helper functions
 export const signInWithGoogle = async () => {
   if (!googleClientId) {
@@ -56,9 +59,7 @@ export const signInWithGoogle = async () => {
   }
 
   try {
-    // Use the configured site URL or fallback to window.location.origin
-    const redirectUrl = siteUrl || window.location.origin;
-    const callbackUrl = `${redirectUrl}/auth/callback`;
+    const callbackUrl = authRedirectUrl('/auth/callback');
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

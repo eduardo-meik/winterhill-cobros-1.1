@@ -11,6 +11,7 @@ const PATTERNS: Array<[RegExp, string]> = [
   [/jwt expired|invalid refresh token|refresh token.*not found|auth session missing|session.*expired/i, 'Su sesión expiró. Vuelva a iniciar sesión para continuar.'],
   [/jwt claim is invalid|invalid jwt/i, 'Su sesión no es válida. Vuelva a iniciar sesión para continuar.'],
   [/email rate limit exceeded|over_email_send_rate_limit|over_request_rate_limit|rate limit exceeded|too many requests/i, 'Demasiados intentos en poco tiempo. Espere unos minutos e intente nuevamente.'],
+  [/email address not authorized|email_address_not_authorized/i, 'El servicio de correo no está disponible en este momento. Intente nuevamente más tarde o contacte a la administración.'],
   [/invalid '?to'? email|recipient is not a registered guardian|recipient does not belong/i, 'El correo del apoderado no es válido o no está registrado. Revise y actualice el correo en la ficha del apoderado e intente nuevamente.'],
   [/signup is disabled|signups? not allowed/i, 'El registro de nuevas cuentas no está habilitado. Contacte a la administración del colegio.'],
   [/new password should be different|same.*password/i, 'La nueva contraseña debe ser distinta de la actual. Ingrese otra contraseña.'],
@@ -40,7 +41,7 @@ const PATTERNS: Array<[RegExp, string]> = [
 
   // Edge functions / email
   [/failed to send a request to the edge function|edge function returned a non-2xx|functionshttperror|edge function error/i, 'No se pudo comunicar con el servicio de correo. Verifique su conexión e intente nuevamente.'],
-  [/email provider not configured|server configuration error|authorization service unavailable|authentication service unavailable|rate limit service unavailable/i, 'El servicio de correo no está disponible en este momento. Intente nuevamente más tarde o contacte a la administración.'],
+  [/email provider not configured|server configuration error|authorization service unavailable|authentication service unavailable|rate limit service unavailable|error sending .*email/i, 'El servicio de correo no está disponible en este momento. Intente nuevamente más tarde o contacte a la administración.'],
   [/too many attachments|invalid attachment|attachments exceed|request body exceeds|invalid json body|invalid email type|invalid related id|'?subject'? is required|'?html'? is required|'?attachments'? must be an array/i, 'No se pudo preparar el correo. Revise los datos e intente nuevamente; si el problema persiste, contacte a la administración.'],
   [/only pdf attachments are allowed|related record does not belong/i, 'No tiene permisos para enviar este correo con los datos seleccionados. Verifique el destinatario o contacte a la administración.'],
 
