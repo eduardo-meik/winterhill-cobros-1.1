@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import html2canvas from 'html2canvas';
 
@@ -74,7 +74,7 @@ export class PDFReport {
       ['Tasa de Morosidad', `${summaryData.delinquencyRate}%`]
     ];
     
-    this.doc.autoTable({
+    autoTable(this.doc, {
       startY: this.currentY,
       head: [['Concepto', 'Valor']],
       body: summaryTable,
@@ -117,7 +117,7 @@ export class PDFReport {
       payment.payment_method || 'No especificado'
     ]);
     
-    this.doc.autoTable({
+    autoTable(this.doc, {
       startY: this.currentY + 8,
       head: [['Estudiante', 'Curso', 'Cuota N°', 'Monto', 'Estado', 'Vencimiento', 'Método']],
       body: tableData,
