@@ -4,6 +4,7 @@ import { supabase } from '../../services/supabase';
 import { useAcademicYear } from '../../contexts/AcademicYearContext';
 import { parseCalendarDate } from '../../services/feeService';
 import { friendlyError } from '../../utils/friendlyError';
+import { fetchAllPages } from '../../services/fetchAllPages';
 
 const FEE_PAGE_SIZE = 1000;
 
@@ -98,6 +99,7 @@ export function useReportData() {
   };
 
   const fetchData = async (currentFilters) => {
+    let failed = false;
     try {
       setLoading(true);
 
@@ -119,7 +121,7 @@ export function useReportData() {
             nivel
           )
         )
-      `);
+      `, { count: 'exact' }).order('id', { ascending: true });
 
       // Apply direct filters
       if (currentFilters.status && currentFilters.status !== 'all') {
@@ -225,15 +227,24 @@ export function useReportData() {
         try {
           if (import.meta.env.DEV) console.log("Filtering by guardians:", currentFilters.guardians);
 
-          let { data: guardianStudents, error: guardianStudentsError } = await supabase
-            .from('student_guardian')
-            .select('student_id')
-            .in('guardian_id', currentFilters.guardians);
-
-          if (guardianStudentsError) {
+          let guardianStudents;
+          try {
+            guardianStudents = await fetchAllPages(
+              () => supabase
+                .from('student_guardian')
+                .select('student_id, guardian_id', { count: 'exact' })
+                .in('guardian_id', currentFilters.guardians)
+                .order('guardian_id', { ascending: true })
+                .order('student_id', { ascending: true }),
+              gs => `${gs.guardian_id}|${gs.student_id}`
+            );
+          } catch (guardianStudentsError) {
             console.error("Error querying student_guardian table:", guardianStudentsError);
             toast.error('Error al obtener la relación estudiante-apoderado');
-          } else if (guardianStudents && guardianStudents.length > 0) {
+            guardianStudents = null;
+          }
+
+          if (guardianStudents && guardianStudents.length > 0) {
             const studentIdsFromGuardians = guardianStudents.map(gs => String(gs.student_id));
             result = result.filter(fee => {
               if (!fee.student || typeof fee.student.id === 'undefined') return false;
@@ -242,7 +253,7 @@ export function useReportData() {
             });
 
             if (import.meta.env.DEV) console.log(`After guardian filtering: ${result.length} records remain`);
-          } else {
+          } else if (guardianStudents) {
             if (import.meta.env.DEV) console.log('No students found for selected guardians');
             result = [];
           }
@@ -265,6 +276,7 @@ export function useReportData() {
       if (import.meta.env.DEV) console.log(`After filtering: ${result.length} records`);
       setData(result);
     } catch (error) {
+      failed = true;
       console.error('Error fetching fees:', error);
 
       if (error.message && error.message.includes('network')) {
@@ -278,46 +290,43 @@ export function useReportData() {
     } finally {
       setLoading(false);
     }
+    return !failed;
   };
 
   const fetchReferenceData = async () => {
     try {
       if (import.meta.env.DEV) console.log("Fetching reference data...");
 
-      const [guardiansResponse, coursesResponse, studentsResponse, sgResponse] = await Promise.all([
-        supabase.from('guardians').select('id, first_name, last_name, run').order('last_name', { ascending: true }),
-        supabase.from('cursos').select('id, nom_curso, nivel'),
-        supabase.from('students').select('id, first_name, apellido_paterno, whole_name, run'),
-        supabase.from('student_guardian').select('student_id, guardian_id')
+      const [guardiansData, coursesData, studentsData, sgData] = await Promise.all([
+        fetchAllPages(() => supabase.from('guardians').select('id, first_name, last_name, run', { count: 'exact' }).order('last_name', { ascending: true }).order('id', { ascending: true }), g => g.id),
+        fetchAllPages(() => supabase.from('cursos').select('id, nom_curso, nivel', { count: 'exact' }).order('id', { ascending: true }), c => c.id),
+        fetchAllPages(() => supabase.from('students').select('id, first_name, apellido_paterno, whole_name, run', { count: 'exact' }).order('id', { ascending: true }), s => s.id),
+        fetchAllPages(() => supabase.from('student_guardian').select('student_id, guardian_id', { count: 'exact' }).order('student_id', { ascending: true }).order('guardian_id', { ascending: true }), sg => `${sg.student_id}|${sg.guardian_id}`)
       ]);
 
-      if (guardiansResponse.error) throw guardiansResponse.error;
-      if (coursesResponse.error) throw coursesResponse.error;
-      if (studentsResponse.error) throw studentsResponse.error;
-
       const sgMap = {};
-      (sgResponse.data || []).forEach(sg => {
+      sgData.forEach(sg => {
         if (!sgMap[sg.student_id]) sgMap[sg.student_id] = [];
         sgMap[sg.student_id].push(sg.guardian_id);
       });
       setStudentGuardianMap(sgMap);
 
-      const processedGuardians = guardiansResponse.data.map(g => ({
+      const processedGuardians = guardiansData.map(g => ({
         id: g.id,
         name: `${g.last_name || ''}, ${g.first_name || ''}`.trim(),
         run: g.run
       }));
       setGuardians(processedGuardians);
-      setCourses(coursesResponse.data);
+      setCourses(coursesData);
 
-      const processedStudents = studentsResponse.data.map(s => ({
+      const processedStudents = studentsData.map(s => ({
         id: s.id,
         name: s.whole_name || `${s.first_name || ''} ${s.apellido_paterno || ''}`.trim(),
         run: s.run
       }));
       setStudents(processedStudents);
 
-      if (import.meta.env.DEV) console.log("Reference data loaded:", processedGuardians.length, "guardians,", coursesResponse.data.length, "courses,", processedStudents.length, "students");
+      if (import.meta.env.DEV) console.log("Reference data loaded:", processedGuardians.length, "guardians,", coursesData.length, "courses,", processedStudents.length, "students");
     } catch (error) {
       console.error('Error fetching reference data:', error);
       toast.error('Error al cargar los datos de referencia');
@@ -358,14 +367,13 @@ export function useReportData() {
     if (import.meta.env.DEV) console.log("Has filter changes:", hasChanges);
 
     if (hasChanges) {
-      toast.promise(
-        fetchData(safeNewFilters),
-        {
-          loading: 'Aplicando filtros...',
-          success: 'Filtros aplicados exitosamente',
-          error: 'Error al aplicar filtros'
-        }
-      );
+      const toastId = toast.loading('Aplicando filtros...');
+      const ok = await fetchData(safeNewFilters);
+      if (ok) {
+        toast.success('Filtros aplicados exitosamente', { id: toastId });
+      } else {
+        toast.dismiss(toastId);
+      }
     } else {
       if (import.meta.env.DEV) console.log("No filter changes detected, fetching with current filters");
       await fetchData(safeNewFilters);
@@ -376,42 +384,8 @@ export function useReportData() {
     if (import.meta.env.DEV) console.log("Resetting filters to defaults");
     const defaults = buildDefaultFilters(academicYear);
     setFilters(defaults);
-    setLoading(true);
-
-    try {
-      const { data: feesData, error: feesError } = await supabase
-        .from('fee')
-        .select(`
-          *,
-          student:students (
-            id,
-            first_name,
-            apellido_paterno,
-            apellido_materno,
-            whole_name,
-            run,
-            curso:cursos (
-              id,
-              nom_curso,
-              nivel
-            )
-          )
-        `)
-        .eq('year_academico', academicYear)
-        .limit(500);
-
-      if (feesError) throw feesError;
-
-      setData(feesData || []);
-      if (import.meta.env.DEV) console.log(`Reset successful. Loaded ${feesData?.length || 0} fee records`);
-      toast.success('Filtros restablecidos exitosamente');
-    } catch (error) {
-      console.error('Error resetting filters:', error);
-      toast.error('Error al restablecer los filtros');
-      setData([]);
-    } finally {
-      setLoading(false);
-    }
+    const ok = await fetchData(defaults);
+    if (ok) toast.success('Filtros restablecidos exitosamente');
   };
 
   return {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/services/supabase';
+import { fetchAllPages } from '../../services/fetchAllPages';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Pagination } from '../ui/Pagination';
@@ -42,36 +43,38 @@ export function PromotionTool() {
   const fetchStudents = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Get all students in the current academic year
-      const { data: studentsData, error: studentsError } = await supabase
-        .from('students')
-        .select(`
-          id,
-          first_name,
-          apellido_paterno,
-          whole_name,
-          run,
-          estado_std,
-          repite_curso_actual,
-          curso:cursos (
+      // 1. Get all students in the current academic year (paginado: PostgREST corta en 1.000 filas)
+      const studentsData = await fetchAllPages(
+        () => supabase
+          .from('students')
+          .select(`
             id,
-            nom_curso,
-            nivel,
-            year_academico
-          ),
-          student_guardian (
-            guardian_id,
-            is_primary,
-            guardians (
+            first_name,
+            apellido_paterno,
+            whole_name,
+            run,
+            estado_std,
+            repite_curso_actual,
+            curso:cursos (
               id,
-              first_name,
-              last_name
+              nom_curso,
+              nivel,
+              year_academico
+            ),
+            student_guardian (
+              guardian_id,
+              is_primary,
+              guardians (
+                id,
+                first_name,
+                last_name
+              )
             )
-          )
-        `)
-        .not('curso', 'is', null);
-
-      if (studentsError) throw studentsError;
+          `, { count: 'exact' })
+          .not('curso', 'is', null)
+          .order('id', { ascending: true }),
+        student => student.id
+      );
 
       // Filter for students whose curso matches the current academic year.
       // Retirados/egresados y repitentes no se promueven: los primeros salen del

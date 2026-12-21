@@ -2,6 +2,7 @@ import * as ExcelJS from 'exceljs';
 import { supabase } from './supabase';
 import { format } from 'date-fns';
 import { normalizeRun } from '../utils/rut';
+import { fetchAllPages } from './fetchAllPages';
 
 // Helper to format RUT (remove dots, keep dash if needed or remove it too depending on requirement)
 // FICON requires RUT without dots. DV in separate column.
@@ -15,31 +16,37 @@ const formatRutFicon = (rut) => {
 };
 
 export const generateLibroMatriculaReport = async () => {
-  // Use the RPC function with all 34 columns
-  const { data: records, error } = await supabase.rpc('generate_libro_matricula_report', {
-    p_year: null,
-    p_estado: null,
-    p_enrollment_status: null
-  });
-
-  if (error) {
-    console.error('Error calling RPC:', error);
-    throw error;
-  }
+  // Use the RPC function with all 34 columns (paginado: PostgREST corta en 1.000 filas)
+  const records = await fetchAllPages(
+    () => supabase.rpc('generate_libro_matricula_report', {
+      p_year: null,
+      p_estado: null,
+      p_enrollment_status: null
+    }, { count: 'exact' }),
+    row => row.numero_correlativo
+  );
 
   if (!records || records.length === 0) {
     throw new Error('No se encontraron datos para generar el reporte');
   }
 
   // Map folio por RUN y año de matrícula desde enrollments.meta.folio
-  const { data: enrollmentData, error: enrollmentError } = await supabase
-    .from('enrollment_students')
-    .select(`
-      student:student_id ( id, run ),
-      enrollment:enrollment_id ( id, year, meta )
-    `);
-
-  if (enrollmentError) {
+  let enrollmentData = [];
+  try {
+    enrollmentData = await fetchAllPages(
+      () => supabase
+        .from('enrollment_students')
+        .select(`
+          student_id,
+          enrollment_id,
+          student:student_id ( id, run ),
+          enrollment:enrollment_id ( id, year, meta )
+        `, { count: 'exact' })
+        .order('student_id', { ascending: true })
+        .order('enrollment_id', { ascending: true }),
+      item => `${item.student_id}|${item.enrollment_id}`
+    );
+  } catch (enrollmentError) {
     console.error('Error fetching enrollment folios:', enrollmentError);
   }
 
@@ -175,15 +182,14 @@ export const generateFiconReport = async () => {
   // RUT sin puntos, DV separado.
   // Uses the same RPC as Libro Matrícula to ensure data consistency
   
-  const { data: records, error } = await supabase.rpc('generate_libro_matricula_report', {
-    p_year: null,
-    p_estado: null,
-    p_enrollment_status: null
-  });
-
-  if (error) {
-    throw error;
-  }
+  const records = await fetchAllPages(
+    () => supabase.rpc('generate_libro_matricula_report', {
+      p_year: null,
+      p_estado: null,
+      p_enrollment_status: null
+    }, { count: 'exact' }),
+    row => row.numero_correlativo
+  );
 
   if (!records || records.length === 0) {
     throw new Error('No se encontraron datos para generar el reporte FICON');
@@ -191,28 +197,40 @@ export const generateFiconReport = async () => {
 
   // Get financial data from enrollments through enrollment_students relationship
   // IMPORTANT: Don't filter by year or status here - get ALL enrollments and let the RPC filter
-  const { data: enrollmentData, error: enrollmentError } = await supabase
-    .from('enrollment_students')
-    .select(`
-      student_id,
-      enrollment:enrollment_id (
-        id,
-        year,
-        meta,
-        status
-      )
-    `);
-
-  if (enrollmentError) {
+  let enrollmentData = [];
+  try {
+    enrollmentData = await fetchAllPages(
+      () => supabase
+        .from('enrollment_students')
+        .select(`
+          student_id,
+          enrollment_id,
+          enrollment:enrollment_id (
+            id,
+            year,
+            meta,
+            status
+          )
+        `, { count: 'exact' })
+        .order('student_id', { ascending: true })
+        .order('enrollment_id', { ascending: true }),
+      item => `${item.student_id}|${item.enrollment_id}`
+    );
+  } catch (enrollmentError) {
     console.error('Error fetching enrollment data:', enrollmentError);
   }
 
   // Also get student RUNs to map correctly
-  const { data: students, error: studentsError } = await supabase
-    .from('students')
-    .select('id, run');
-
-  if (studentsError) {
+  let students = [];
+  try {
+    students = await fetchAllPages(
+      () => supabase
+        .from('students')
+        .select('id, run', { count: 'exact' })
+        .order('id', { ascending: true }),
+      student => student.id
+    );
+  } catch (studentsError) {
     console.error('Error fetching students:', studentsError);
   }
 
@@ -341,32 +359,32 @@ export const generateFiconReport = async () => {
 // Reporte de matrículas con medio de pago Cheques
 export const generateChequesReport = async () => {
   // Trae cheques y la matrícula asociada con guardian y estudiantes
-  const { data: cheques, error } = await supabase
-    .from('cheques')
-    .select(`
-      id, numero_serie, banco, fecha_emision, monto, estado, notas, created_at, updated_at,
-      enrollment:enrollment_id (
-        id,
-        year,
-        status,
-        meta,
-        guardian:guardian_id (
-          id, run, first_name, last_name, email, phone
-        ),
-        enrollment_students (
-        student:student_id (
-            id, run, first_name, apellido_paterno, apellido_materno,
-            curso:curso (
-              id, nom_curso, nivel
+  const cheques = await fetchAllPages(
+    () => supabase
+      .from('cheques')
+      .select(`
+        id, numero_serie, banco, fecha_emision, monto, estado, notas, created_at, updated_at,
+        enrollment:enrollment_id (
+          id,
+          year,
+          status,
+          meta,
+          guardian:guardian_id (
+            id, run, first_name, last_name, email, phone
+          ),
+          enrollment_students (
+          student:student_id (
+              id, run, first_name, apellido_paterno, apellido_materno,
+              curso:curso (
+                id, nom_curso, nivel
+              )
             )
           )
         )
-      )
-    `);
-
-  if (error) {
-    throw error;
-  }
+      `, { count: 'exact' })
+      .order('id', { ascending: true }),
+    cheque => cheque.id
+  );
 
   if (!cheques || cheques.length === 0) {
     throw new Error('No se encontraron cheques para generar el reporte');
