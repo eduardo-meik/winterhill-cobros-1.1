@@ -263,14 +263,20 @@ resolved AS (
   FROM fee_source fs
   JOIN public.students s
     ON replace(s.run, '.', '') = fs.run_clean
-  LEFT JOIN public.student_guardian sg
-    ON sg.student_id = s.id
-    AND sg.is_primary = true
+  -- Un solo apoderado por alumno: dos filas con la misma cuota rompen el ON CONFLICT DO UPDATE.
+  LEFT JOIN LATERAL (
+    SELECT sg.guardian_id
+      FROM public.student_guardian sg
+     WHERE sg.student_id = s.id
+       AND sg.is_primary = true
+     ORDER BY sg.created_at, sg.id
+     LIMIT 1
+  ) sg ON true
 )
 
 -- Step 3: UPSERT — insert new fees, update existing ones
 -- Preserves: payment_method, num_boleta, mov_bancario, enrollment_id, meta, institucion_financiera, fee_curso
--- Updates:   amount, status (→ paid), payment_date (→ due_date), due_date, notes
+-- Updates:   amount, status (→ paid), payment_date (→ due_date), due_date, notes, year
 INSERT INTO public.fee (
   student_id,
   guardian_id,
@@ -281,7 +287,8 @@ INSERT INTO public.fee (
   owner_id,
   year_academico,
   numero_cuota,
-  notes
+  notes,
+  year
 )
 SELECT
   r.student_id,
@@ -293,10 +300,12 @@ SELECT
   r.owner_id,
   r.year_academico,
   r.numero_cuota,
-  r.notes
+  r.notes,
+  r.year_academico
 FROM resolved r
 WHERE r.student_id IS NOT NULL
-ON CONFLICT ON CONSTRAINT unique_fee_student_guardian_quota
+ON CONFLICT (student_id, year_academico, numero_cuota)
+  WHERE student_id IS NOT NULL AND year_academico IS NOT NULL AND numero_cuota IS NOT NULL
 DO UPDATE SET
   amount       = EXCLUDED.amount,
   due_date     = EXCLUDED.due_date,
@@ -304,6 +313,7 @@ DO UPDATE SET
   status       = EXCLUDED.status,
   notes        = EXCLUDED.notes,
   year_academico = EXCLUDED.year_academico,
+  year         = EXCLUDED.year,
   updated_at   = now();
 
 -- =============================================================================
