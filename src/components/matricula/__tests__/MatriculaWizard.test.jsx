@@ -49,7 +49,7 @@ jest.mock('../../students/StudentFormModal', () => ({
 
 jest.mock('../../../services/matricula', () => ({
   fetchCurrentGuardian: jest.fn(),
-  getOrCreateEnrollment: jest.fn(),
+  getOrCreateDraftEnrollment: jest.fn(),
   listEnrollmentStudents: jest.fn(),
   addStudentToEnrollment: jest.fn(),
   removeStudentFromEnrollment: jest.fn(),
@@ -150,7 +150,8 @@ beforeEach(() => {
   mockUseLocation.mockReturnValue({ state: undefined });
   mockNavigate.mockReset();
 
-  matriculaService.getOrCreateEnrollment.mockResolvedValue({ id: 'enr-1', year: 2025, meta: {} });
+  matriculaService.getOrCreateDraftEnrollment.mockResolvedValue({ id: 'enr-1', year: 2025, meta: {} });
+  matriculaService.listGuardianEnrollments.mockResolvedValue([]);
   matriculaService.listEnrollmentStudents.mockResolvedValue([]);
   matriculaService.getGuardianOutstandingDebt.mockResolvedValue({ total: 0, items: [] });
   matriculaService.hasSignedRegularization.mockResolvedValue(false);
@@ -264,6 +265,42 @@ describe('MatriculaWizard assisted modals', () => {
       expect(supabase.rpc).toHaveBeenCalledWith('list_guardian_students', { p_guardian_id: 'guardian-1', p_year: 2027 });
     } finally {
       supabase.rpc.mockImplementation(baseRpc);
+      localStorage.clear();
+    }
+  });
+
+  test('abre el borrador elegido en Mis Matrículas sin pedir otra matrícula', async () => {
+    localStorage.setItem('winterhill_academic_year', '2027');
+    mockUseLocation.mockReturnValue({
+      state: {
+        guardianSnapshot: {
+          id: 'guardian-1',
+          first_name: 'Patricia',
+          last_name: 'Ortega',
+          run: '11.121.194-9',
+          email: 'patricia@example.com',
+        },
+      },
+    });
+    matriculaService.listGuardianEnrollments.mockResolvedValue([{
+      id: 'enr-draft',
+      year: 2027,
+      status: 'draft',
+      guardian_id: 'guardian-1',
+      meta: {},
+      enrollment_students: [{ students: { whole_name: 'EMILY LUNA ROJAS AGUILERA', run: '23.268.049-0' } }],
+    }]);
+
+    try {
+      renderWizard();
+      expect(await screen.findByText('Borrador')).toBeInTheDocument();
+      (await screen.findByRole('button', { name: /Continuar/ })).click();
+
+      await waitFor(() => {
+        expect(screen.getByText('Mis Alumnos Asociados')).toBeInTheDocument();
+      });
+      expect(matriculaService.getOrCreateDraftEnrollment).not.toHaveBeenCalled();
+    } finally {
       localStorage.clear();
     }
   });

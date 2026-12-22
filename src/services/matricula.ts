@@ -288,6 +288,40 @@ export async function getOrCreateEnrollment(guardianId: string, year: number): P
   return data;
 }
 
+// Wizard: un apoderado puede tener varias matriculas por año (una por alumno), asi que solo se reutiliza el borrador.
+export async function getOrCreateDraftEnrollment(guardianId: string, year: number): Promise<EnrollmentRecord | null> {
+  const findDraft = () => supabase
+    .from('enrollments')
+    .select('*')
+    .eq('guardian_id', guardianId)
+    .eq('year', year)
+    .eq('status', 'draft')
+    .order('updated_at', { ascending: false })
+    .limit(1);
+  const { data: existing, error: selError } = await findDraft();
+  if (selError) {
+    toast.error('No se pudo revisar matrícula existente');
+    return null;
+  }
+  if (existing && existing.length) return existing[0];
+
+  const { data, error } = await supabase
+    .from('enrollments')
+    .insert({ guardian_id: guardianId, year, status: 'draft', meta: {} })
+    .select()
+    .single();
+  if (error) {
+    // Otro proceso creo el borrador en paralelo (indice unico parcial de borradores por apoderado/año).
+    if (`${(error as any)?.code || ''}` === '23505') {
+      const { data: dupeExisting } = await findDraft();
+      if (dupeExisting && dupeExisting.length) return dupeExisting[0];
+    }
+    toast.error('No se pudo crear matrícula');
+    return null;
+  }
+  return data;
+}
+
 // Cambia la condicion del alumno y exime su deuda del año. Solo staff (admin/asist).
 export async function setStudentPrioritario(studentId: string, year: number, prioritario: boolean): Promise<{ exempted_fees: number; exempted_total: number } | null> {
   const { data, error } = await supabase.rpc('set_student_prioritario', {

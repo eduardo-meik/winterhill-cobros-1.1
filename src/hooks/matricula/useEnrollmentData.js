@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../../services/supabase';
 import { useCursosQuery } from '../queries/useCursosQuery';
 import {
   fetchCurrentGuardian,
-  getOrCreateEnrollment,
+  getOrCreateDraftEnrollment,
   listEnrollmentStudents,
   addStudentToEnrollment,
   removeStudentFromEnrollment,
@@ -32,6 +32,9 @@ import { friendlyError } from '../../utils/friendlyError';
 export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, viewMode }) {
   const [guardian, setGuardian] = useState(null);
   const [enrollment, setEnrollment] = useState(null);
+  // Matricula elegida en el dashboard/lista global; el efecto de carga la respeta en vez de pedir otra.
+  const enrollmentRef = useRef(enrollment);
+  enrollmentRef.current = enrollment;
   const [students, setStudents] = useState([]);
   const [allMyStudents, setAllMyStudents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -77,8 +80,11 @@ export function useEnrollmentData({ user, year, assistedMode, assistedGuardian, 
         setGuardian(g);
 
         if (viewMode === 'wizard') {
+          const selected = enrollmentRef.current;
           console.log('🔍 MatriculaWizard: Creating enrollment for guardian:', g.id, 'year:', year);
-          const enr = await getOrCreateEnrollment(g.id, year);
+          const enr = selected && selected.guardian_id === g.id && selected.year === year
+            ? selected
+            : await getOrCreateDraftEnrollment(g.id, year);
           console.log('🔍 MatriculaWizard: Enrollment id:', enr?.id || 'null');
           if (!enr) {
             setError(
