@@ -191,8 +191,13 @@ export function MatriculaWizard() {
       if (!confirmed) return;
     }
 
-    const result = await setStudentPrioritario(studentId, year, checked);
-    if (!result) return;
+    let result = await setStudentPrioritario(studentId, year, checked);
+    if (result?.needsPaidConfirmation) {
+      const ok = window.confirm(`${result.message}\n\n¿Eximir de todos modos a ${label} en ${year}?`);
+      if (!ok) return;
+      result = await setStudentPrioritario(studentId, year, checked, { permitirConPagos: true });
+    }
+    if (!result || result.needsPaidConfirmation) return;
 
     econ.updateStudentEconomicField(studentId, 'prioritario', checked);
     if (!checked) {

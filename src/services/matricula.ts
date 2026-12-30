@@ -323,13 +323,25 @@ export async function getOrCreateDraftEnrollment(guardianId: string, year: numbe
 }
 
 // Cambia la condicion del alumno y exime su deuda del año. Solo staff (admin/asist).
-export async function setStudentPrioritario(studentId: string, year: number, prioritario: boolean): Promise<{ exempted_fees: number; exempted_total: number } | null> {
+// Si el año ya tiene cuotas pagadas el RPC responde PAGOS_EN_EL_ANIO: se devuelve
+// needsPaidConfirmation para que el wizard pida confirmar y reintente con permitirConPagos.
+export async function setStudentPrioritario(
+  studentId: string,
+  year: number,
+  prioritario: boolean,
+  opts: { permitirConPagos?: boolean } = {}
+): Promise<{ exempted_fees: number; exempted_total: number; needsPaidConfirmation?: boolean; message?: string } | null> {
   const { data, error } = await supabase.rpc('set_student_prioritario', {
     p_student_id: studentId,
     p_year: year,
     p_prioritario: prioritario,
+    p_permitir_con_pagos: opts.permitirConPagos === true,
   });
   if (error) {
+    const message = `${(error as any)?.message || ''}`;
+    if (message.includes('PAGOS_EN_EL_ANIO')) {
+      return { needsPaidConfirmation: true, message } as any;
+    }
     toast.error(friendlyError(error, 'No se pudo actualizar la condición de prioritario del alumno. Verifique que esté matriculado en el año seleccionado e intente nuevamente.'));
     return null;
   }
