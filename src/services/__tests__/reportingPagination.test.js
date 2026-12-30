@@ -143,8 +143,15 @@ describe('reportes de la pestaña Matrícula (paginación sobre el tope de 1.000
     expect(mockAddedRows).toHaveLength(1234);
   });
 
-  it('Libro de Matrícula envía año y estado al RPC y filtra por RUN, curso y fechas', async () => {
+  it('Libro de Matrícula envía año y estado al RPC y filtra por año, RUN, curso y fechas', async () => {
     const run5 = RUN(5).replace(/[^0-9kK]/g, '').toUpperCase();
+    // El RPC puede devolver filas de otros años (p_year también compara el curso actual del alumno)
+    builders.rpc = makeBuilder([
+      ...rpcRows.slice(0, 6),
+      { ...rpcRows[5], numero_correlativo: 7777, year_matricula: 2025 },
+    ]);
+    mockRpc.mockImplementation(() => builders.rpc);
+
     await generateLibroMatriculaReport({
       year: 2026,
       enrollmentStatus: 'completed',

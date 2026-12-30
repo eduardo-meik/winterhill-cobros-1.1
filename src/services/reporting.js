@@ -30,6 +30,9 @@ const matchesDate = (criteria, value) => {
 
 const matchesLibroRow = (row, criteria) => {
   if (!criteria) return true;
+  // El RPC (aún sin la migración de 2026-12-30) filtra p_year también por el curso
+  // actual del alumno y devuelve filas de otros años: year_matricula es la verdad.
+  if (criteria.year != null && Number(row.year_matricula) !== criteria.year) return false;
   if (criteria.runs && !criteria.runs.has(normalizeRun(row.run_estudiante))) return false;
   if (criteria.courseNames && !criteria.courseNames.has(String(row.curso || '').trim())) return false;
   return matchesDate(criteria, row.fecha_matricula);
