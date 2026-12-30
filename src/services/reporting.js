@@ -15,16 +15,50 @@ const formatRutFicon = (rut) => {
   return { body, dv };
 };
 
-export const generateLibroMatriculaReport = async () => {
+// Filtros de la pestaña Reportes (ver buildMatriculaCriteria en useReportExport):
+// year, enrollmentStatus, runs (RUN normalizados), studentIds, guardianIds, courseNames, dateFrom, dateTo, month, labels.
+const dayOf = (value) => String(value || '').slice(0, 10);
+
+const matchesDate = (criteria, value) => {
+  if (!criteria) return true;
+  const day = dayOf(value);
+  if (criteria.dateFrom && (!day || day < criteria.dateFrom)) return false;
+  if (criteria.dateTo && (!day || day > criteria.dateTo)) return false;
+  if (criteria.month && (!day || Number(day.slice(5, 7)) !== criteria.month)) return false;
+  return true;
+};
+
+const matchesLibroRow = (row, criteria) => {
+  if (!criteria) return true;
+  if (criteria.runs && !criteria.runs.has(normalizeRun(row.run_estudiante))) return false;
+  if (criteria.courseNames && !criteria.courseNames.has(String(row.curso || '').trim())) return false;
+  return matchesDate(criteria, row.fecha_matricula);
+};
+
+const fetchLibroRows = (criteria) => fetchAllPages(
+  () => supabase.rpc('generate_libro_matricula_report', {
+    p_year: criteria && criteria.year != null ? String(criteria.year) : null,
+    p_estado: null,
+    p_enrollment_status: criteria ? (criteria.enrollmentStatus ?? null) : null
+  }, { count: 'exact' }),
+  row => row.numero_correlativo
+);
+
+const addInfoSheet = (workbook, title, labels) => {
+  if (!labels) return;
+  const ws = workbook.addWorksheet('Información');
+  ws.addRow([title]);
+  ws.addRow(['Generado el:', format(new Date(), 'dd/MM/yyyy HH:mm')]);
+  ws.addRow([]);
+  ws.addRow(['Filtros aplicados:']);
+  Object.entries(labels).forEach(([label, value]) => ws.addRow([`${label}:`, value]));
+  ws.getColumn(1).width = 24;
+  ws.getColumn(2).width = 60;
+};
+
+export const generateLibroMatriculaReport = async (criteria) => {
   // Use the RPC function with all 34 columns (paginado: PostgREST corta en 1.000 filas)
-  const records = await fetchAllPages(
-    () => supabase.rpc('generate_libro_matricula_report', {
-      p_year: null,
-      p_estado: null,
-      p_enrollment_status: null
-    }, { count: 'exact' }),
-    row => row.numero_correlativo
-  );
+  const records = (await fetchLibroRows(criteria)).filter(row => matchesLibroRow(row, criteria));
 
   if (!records || records.length === 0) {
     throw new Error('No se encontraron datos para generar el reporte');
@@ -173,23 +207,18 @@ export const generateLibroMatriculaReport = async () => {
     addRowsToSheet(sheetMedia, media, 1);
   }
 
+  addInfoSheet(workbook, 'Libro de Matrícula', criteria?.labels);
+
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 };
 
-export const generateFiconReport = async () => {
+export const generateFiconReport = async (criteria) => {
   // P8: FICON Format
   // RUT sin puntos, DV separado.
   // Uses the same RPC as Libro Matrícula to ensure data consistency
   
-  const records = await fetchAllPages(
-    () => supabase.rpc('generate_libro_matricula_report', {
-      p_year: null,
-      p_estado: null,
-      p_enrollment_status: null
-    }, { count: 'exact' }),
-    row => row.numero_correlativo
-  );
+  const records = (await fetchLibroRows(criteria)).filter(row => matchesLibroRow(row, criteria));
 
   if (!records || records.length === 0) {
     throw new Error('No se encontraron datos para generar el reporte FICON');
@@ -218,6 +247,10 @@ export const generateFiconReport = async () => {
     );
   } catch (enrollmentError) {
     console.error('Error fetching enrollment data:', enrollmentError);
+  }
+
+  if (criteria && criteria.year != null) {
+    enrollmentData = (enrollmentData || []).filter(item => Number(item.enrollment?.year) === criteria.year);
   }
 
   // Also get student RUNs to map correctly
@@ -352,12 +385,14 @@ export const generateFiconReport = async () => {
     });
   });
 
+  addInfoSheet(workbook, 'Reporte FICON', criteria?.labels);
+
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 };
 
 // Reporte de matrículas con medio de pago Cheques
-export const generateChequesReport = async () => {
+export const generateChequesReport = async (criteria) => {
   // Trae cheques y la matrícula asociada con guardian y estudiantes
   const cheques = await fetchAllPages(
     () => supabase
@@ -420,8 +455,27 @@ export const generateChequesReport = async () => {
     { header: 'ID_MATRICULA', key: 'enrollment_id', width: 36 }
   ];
 
+  const matchesEnrollment = (enrollment) => {
+    if (!criteria) return true;
+    if (criteria.year != null && Number(enrollment?.year) !== criteria.year) return false;
+    if (criteria.enrollmentStatus && enrollment?.status !== criteria.enrollmentStatus) return false;
+    return true;
+  };
+  const matchesStudent = (student, cursoNombre, guardian) => {
+    if (!criteria) return true;
+    if (criteria.guardianIds || criteria.studentIds) {
+      const byGuardian = criteria.guardianIds && criteria.guardianIds.has(String(guardian?.id));
+      const byStudent = criteria.studentIds && criteria.studentIds.has(String(student?.id));
+      if (!byGuardian && !byStudent) return false;
+    }
+    if (criteria.courseNames && !criteria.courseNames.has(String(cursoNombre || '').trim())) return false;
+    return true;
+  };
+
+  let rowsAdded = 0;
   cheques.forEach((chq) => {
     const enrollment = chq.enrollment || {};
+    if (!matchesEnrollment(enrollment) || !matchesDate(criteria, chq.fecha_emision)) return;
     const meta = enrollment.meta || {};
     const guardian = enrollment.guardian || {};
     const studentsList = (enrollment.enrollment_students || []).map(es => es.student).filter(Boolean);
@@ -431,6 +485,7 @@ export const generateChequesReport = async () => {
     const guardianName = `${guardian.first_name || ''} ${guardian.last_name || ''}`.trim();
     studentsToUse.forEach(student => {
       const cursoNombre = meta.curso_nombre || meta.curso || meta.course || student?.curso?.nom_curso || '';
+      if (!matchesStudent(student, cursoNombre, guardian)) return;
       const studentRut = formatRutFicon(student?.run || '');
       const studentName = student ? `${student.first_name || ''} ${student.apellido_paterno || ''} ${student.apellido_materno || ''}`.trim() : '';
 
@@ -460,8 +515,15 @@ export const generateChequesReport = async () => {
         cheque_id: chq.id,
         enrollment_id: enrollment.id || ''
       });
+      rowsAdded++;
     });
   });
+
+  if (rowsAdded === 0) {
+    throw new Error('No se encontraron cheques para los filtros aplicados');
+  }
+
+  addInfoSheet(workbook, 'Reporte de Cheques', criteria?.labels);
 
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

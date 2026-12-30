@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useMemo } from 'react';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { TabsContainer, TabButton } from "../ui/Tabs";
@@ -12,7 +12,6 @@ import { PaymentsTable } from './tables/PaymentsTable';
 import { useReportData } from '../../hooks/reporting/useReportData';
 import { useReportExport } from '../../hooks/reporting/useReportExport';
 import { ActiveFiltersBar } from '../ui/ActiveFiltersBar';
-import { useAcademicYear } from '../../contexts/AcademicYearContext';
 
 export function ReportingPage() {
   // Refs for charts to capture for PDF export
@@ -21,17 +20,57 @@ export function ReportingPage() {
   const paymentMethodsRef = useRef(null);
 
   const {
-    filters, setFilters, loading, data, filteredData,
-    guardians, courses, students, guardianDebtMap,
+    filters, setFilters, appliedFilters, loading, data, filteredData,
+    guardians, courses, students, studentGuardianMap, guardianDebtMap,
     activeTab, setActiveTab,
     getFilteredData, handleApplyFilters, handleResetFilters,
   } = useReportData();
 
+  // Rows shown on the Estudiantes tab: students of the loaded fees (or the explicitly selected ones).
+  const studentRows = useMemo(() => {
+    if (appliedFilters.students.length > 0) {
+      return students
+        .filter(s => appliedFilters.students.includes(String(s.id)))
+        .map(student => {
+          const feeWithStudent = data.find(fee =>
+            fee.student && String(fee.student.id) === String(student.id)
+          );
+          return feeWithStudent?.student || student;
+        });
+    }
+    const rows = [];
+    const seen = new Set();
+    data.forEach(fee => {
+      const student = fee.student;
+      if (student?.id && !seen.has(student.id)) {
+        seen.add(student.id);
+        rows.push(student);
+      }
+    });
+    return rows;
+  }, [students, appliedFilters.students, data]);
+
+  // Rows shown on the Apoderados tab: related to the loaded fees unless specific guardians are selected.
+  const guardianRows = useMemo(() => {
+    if (appliedFilters.guardians.length > 0) {
+      return guardians.filter(g => appliedFilters.guardians.includes(g.id));
+    }
+    const ids = new Set();
+    data.forEach(fee => {
+      const studentId = fee.student?.id;
+      if (!studentId) return;
+      (studentGuardianMap[studentId] || []).forEach(gid => ids.add(gid));
+    });
+    return guardians.filter(g => ids.has(g.id));
+  }, [guardians, appliedFilters.guardians, data, studentGuardianMap]);
+
   const {
     exporting, handleExport,
     handleExportLibroMatricula, handleExportFicon, handleExportCheques,
+    handleExportStudents, handleExportGuardians,
   } = useReportExport({
-    data, filters, guardians, courses, getFilteredData,
+    data, filters: appliedFilters, guardians, courses, students, studentGuardianMap, guardianDebtMap,
+    studentRows, guardianRows, getFilteredData,
     chartRefs: {
       paymentsOverview: paymentsOverviewRef,
       paymentStatus: paymentStatusRef,
@@ -39,17 +78,25 @@ export function ReportingPage() {
     },
   });
 
-  const { academicYear } = useAcademicYear();
-  const noStudentData = filters.students.length > 0 && data.length === 0;
+  const noStudentData = appliedFilters.students.length > 0 && data.length === 0;
+  const canExport = activeTab === 'payments' ? data.length > 0
+    : activeTab === 'students' ? studentRows.length > 0
+    : activeTab === 'guardians' ? guardianRows.length > 0
+    : false;
+  const handleExportActive = (type) => {
+    if (activeTab === 'students') return handleExportStudents(type);
+    if (activeTab === 'guardians') return handleExportGuardians(type);
+    return handleExport(type);
+  };
 
   const statusLabels = { paid: 'Pagado', pending: 'Pendiente', overdue: 'Vencido' };
   const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const activeBarFilters = [
-    filters.status !== 'all' && { key: 'status', label: 'Estado', value: statusLabels[filters.status] || filters.status, onRemove: () => setFilters(f => ({ ...f, status: 'all' })) },
-    filters.month !== 'all' && { key: 'month', label: 'Mes', value: monthNames[parseInt(filters.month) - 1], onRemove: () => setFilters(f => ({ ...f, month: 'all' })) },
-    filters.guardians.length > 0 && { key: 'guardians', label: 'Apoderados', value: `${filters.guardians.length}`, onRemove: () => setFilters(f => ({ ...f, guardians: [] })) },
-    filters.courses.length > 0 && { key: 'courses', label: 'Cursos', value: `${filters.courses.length}`, onRemove: () => setFilters(f => ({ ...f, courses: [] })) },
-    filters.students.length > 0 && { key: 'students', label: 'Estudiantes', value: `${filters.students.length}`, onRemove: () => setFilters(f => ({ ...f, students: [] })) },
+    appliedFilters.status !== 'all' && { key: 'status', label: 'Estado', value: statusLabels[appliedFilters.status] || appliedFilters.status, onRemove: () => handleApplyFilters({ ...appliedFilters, status: 'all' }) },
+    appliedFilters.month !== 'all' && { key: 'month', label: 'Mes', value: monthNames[parseInt(appliedFilters.month) - 1], onRemove: () => handleApplyFilters({ ...appliedFilters, month: 'all' }) },
+    appliedFilters.guardians.length > 0 && { key: 'guardians', label: 'Apoderados', value: `${appliedFilters.guardians.length}`, onRemove: () => handleApplyFilters({ ...appliedFilters, guardians: [] }) },
+    appliedFilters.courses.length > 0 && { key: 'courses', label: 'Cursos', value: `${appliedFilters.courses.length}`, onRemove: () => handleApplyFilters({ ...appliedFilters, courses: [] }) },
+    appliedFilters.students.length > 0 && { key: 'students', label: 'Estudiantes', value: `${appliedFilters.students.length}`, onRemove: () => handleApplyFilters({ ...appliedFilters, students: [] }) },
   ].filter(Boolean);
 
   return (
@@ -58,24 +105,28 @@ export function ReportingPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 p-4">
           <h1 className="text-gray-900 dark:text-white text-2xl md:text-3xl font-bold">Reportes</h1>
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            <Button
-              onClick={() => handleExport('pdf')}
-              disabled={exporting || data.length === 0 || loading}
-              variant="secondary"
-              className="flex items-center gap-2"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256">
-                <path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM32,64H224V96H32Zm0,128V112H224v80Z"/>
-              </svg>
-              {exporting ? 'Generando...' : 'Exportar PDF'}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => handleExport('excel')}
-              disabled={exporting || data.length === 0 || loading}
-            >
-              Exportar Excel
-            </Button>
+            {activeTab !== 'matricula' && (
+              <>
+                <Button
+                  onClick={() => handleExportActive('pdf')}
+                  disabled={exporting || !canExport || loading}
+                  variant="secondary"
+                  className="flex items-center gap-2"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256">
+                    <path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM32,64H224V96H32Zm0,128V112H224v80Z"/>
+                  </svg>
+                  {exporting ? 'Generando...' : 'Exportar PDF'}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => handleExportActive('excel')}
+                  disabled={exporting || !canExport || loading}
+                >
+                  Exportar Excel
+                </Button>
+              </>
+            )}
           </div>
         </div>
 
@@ -94,7 +145,7 @@ export function ReportingPage() {
 
         <div className="px-4">
           <ActiveFiltersBar
-            yearLabel={filters.year !== 'all' ? filters.year : String(academicYear)}
+            yearLabel={String(appliedFilters.year)}
             filters={activeBarFilters}
             onClearAll={() => handleResetFilters()}
             className="rounded-lg mb-3"
@@ -304,27 +355,11 @@ export function ReportingPage() {
                   </div>
                 ) : (
                   <StudentReportTable 
-                    data={
-                      filters.students.length > 0
-                        ? students
-                            .filter(s => filters.students.includes(String(s.id)))
-                            .map(student => {
-                              const feeWithStudent = data.find(fee => 
-                                fee.student && String(fee.student.id) === String(student.id)
-                              );
-                              return feeWithStudent?.student || student;
-                            })
-                      : Array.from(new Set(data.map(item => item.student?.id)))
-                          .map(id => {
-                            const item = data.find(i => i.student?.id === id);
-                            return item?.student;
-                          })
-                          .filter(Boolean)
-                    } 
+                    data={studentRows}
                     loading={loading}
-                    filteredByGuardians={filters.guardians.length > 0}
-                    guardiansSelected={filters.guardians.length > 0 ? 
-                      guardians.filter(g => filters.guardians.includes(g.id)).map(g => g.name).join(", ") : 
+                    filteredByGuardians={appliedFilters.guardians.length > 0}
+                    guardiansSelected={appliedFilters.guardians.length > 0 ? 
+                      guardians.filter(g => appliedFilters.guardians.includes(g.id)).map(g => g.name).join(", ") : 
                       null
                     }
                   />
@@ -352,16 +387,12 @@ export function ReportingPage() {
                   </div>
                 ) : (
                   <GuardianReportTable 
-                    data={
-                      filters.guardians.length > 0 
-                        ? guardians.filter(g => filters.guardians.includes(g.id))
-                        : guardians
-                    } 
+                    data={guardianRows}
                     loading={loading} 
                     debtMap={guardianDebtMap}
-                    filteredByStudents={filters.students.length > 0}
-                    studentsSelected={filters.students.length > 0 ? 
-                      students.filter(s => filters.students.includes(String(s.id))).map(s => s.name).join(", ") : 
+                    filteredByStudents={appliedFilters.students.length > 0}
+                    studentsSelected={appliedFilters.students.length > 0 ? 
+                      students.filter(s => appliedFilters.students.includes(String(s.id))).map(s => s.name).join(", ") : 
                       null
                     }
                   />

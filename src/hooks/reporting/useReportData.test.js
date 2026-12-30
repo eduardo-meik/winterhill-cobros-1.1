@@ -62,7 +62,7 @@ const FEES = Array.from({ length: 1234 }, (_, i) => ({
   student_id: 's1',
   year_academico: 2026,
   status: 'paid',
-  student: { id: 's1', curso: 'c1' },
+  student: { id: 's1', curso: { id: 'c1', nom_curso: '1 BASICO A', nivel: 110 } },
 }));
 
 const pageOf = (start, end) => Promise.resolve({
@@ -205,6 +205,42 @@ describe('useReportData', () => {
     expect(refRangeCalls.student_guardian).toEqual([[0, 999], [1000, 1999]]);
     expect(result.current.data).toHaveLength(FEES.length);
     expect(toast.success).toHaveBeenCalledWith('Filtros aplicados exitosamente', { id: 'loading-id' });
+  });
+
+  it('filtra por año en la consulta y expone appliedFilters solo tras aplicar', async () => {
+    const { result } = renderHook(() => useReportData());
+    await waitFor(() => expect(result.current.data).toHaveLength(FEES.length));
+    expect(feeBuilder.eq).toHaveBeenCalledWith('year_academico', 2026);
+
+    feeBuilder.eq.mockClear();
+    await act(async () => {
+      await result.current.handleApplyFilters({ ...result.current.filters, year: '2025' });
+    });
+
+    expect(feeBuilder.eq).toHaveBeenCalledWith('year_academico', 2025);
+    expect(result.current.appliedFilters.year).toBe('2025');
+
+    // Cambiar el formulario (debounce de ReportFilters) no toca los filtros aplicados ni la data
+    act(() => { result.current.setFilters({ ...result.current.filters, year: '2027', status: 'pending' }); });
+    expect(result.current.appliedFilters.year).toBe('2025');
+    expect(result.current.appliedFilters.status).toBe('all');
+  });
+
+  it('filtra por curso comparando el id del curso embebido en el alumno', async () => {
+    const { result } = renderHook(() => useReportData());
+    await waitFor(() => expect(result.current.data).toHaveLength(FEES.length));
+
+    await act(async () => {
+      await result.current.handleApplyFilters({ ...result.current.filters, courses: ['c1'] });
+    });
+    expect(result.current.data).toHaveLength(FEES.length);
+    expect(result.current.filteredData).toHaveLength(FEES.length);
+
+    await act(async () => {
+      await result.current.handleApplyFilters({ ...result.current.filters, courses: ['otro-curso'] });
+    });
+    expect(result.current.data).toHaveLength(0);
+    expect(result.current.filteredData).toHaveLength(0);
   });
 });
 

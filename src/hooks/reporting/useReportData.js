@@ -24,6 +24,8 @@ export function useReportData() {
   const prevYearRef = useRef(academicYear);
 
   const [filters, setFilters] = useState(() => buildDefaultFilters(academicYear));
+  // Filters that produced the loaded `data`; exports and tabs use these instead of the form state.
+  const [appliedFilters, setAppliedFilters] = useState(() => buildDefaultFilters(academicYear));
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState([]);
   const [guardians, setGuardians] = useState([]);
@@ -51,13 +53,13 @@ export function useReportData() {
   const filteredData = useMemo(() => {
     const validData = data.filter(payment => payment && payment.student);
     return validData.filter(payment =>
-      (filters.status === 'all' || payment.status === filters.status) &&
-      (!filters.students.length ||
-        (payment.student && filters.students.some(id => String(payment.student.id) === String(id)))) &&
-      (!filters.courses.length ||
-        filters.courses.includes(payment.student?.curso))
+      (appliedFilters.status === 'all' || payment.status === appliedFilters.status) &&
+      (!appliedFilters.students.length ||
+        (payment.student && appliedFilters.students.some(id => String(payment.student.id) === String(id)))) &&
+      (!appliedFilters.courses.length ||
+        appliedFilters.courses.includes(payment.student?.curso?.id))
     );
-  }, [data, filters.status, filters.students, filters.courses]);
+  }, [data, appliedFilters]);
 
   // MJ-03: Compute debt summary per guardian from fee data.
   // Becas (es_beca) are not debt for the family (client decision), dates are calendar
@@ -90,11 +92,11 @@ export function useReportData() {
     if (dataToFilter === data) return filteredData; // reuse memo
     const validData = dataToFilter.filter(payment => payment && payment.student);
     return validData.filter(payment =>
-      (filters.status === 'all' || payment.status === filters.status) &&
-      (!filters.students.length ||
-        (payment.student && filters.students.some(id => String(payment.student.id) === String(id)))) &&
-      (!filters.courses.length ||
-        filters.courses.includes(payment.student?.curso))
+      (appliedFilters.status === 'all' || payment.status === appliedFilters.status) &&
+      (!appliedFilters.students.length ||
+        (payment.student && appliedFilters.students.some(id => String(payment.student.id) === String(id)))) &&
+      (!appliedFilters.courses.length ||
+        appliedFilters.courses.includes(payment.student?.curso?.id))
     );
   };
 
@@ -102,6 +104,7 @@ export function useReportData() {
     let failed = false;
     try {
       setLoading(true);
+      setAppliedFilters(currentFilters);
 
       if (import.meta.env.DEV) console.log("Fetching data with filters:", JSON.stringify(currentFilters, null, 2));
 
@@ -129,11 +132,8 @@ export function useReportData() {
       }
 
       // Year filter at DB level: the academic year, not the calendar year.
-      if (currentFilters.year && currentFilters.year !== 'all') {
-        query = query.eq('year_academico', parseInt(currentFilters.year));
-      } else {
-        query = query.eq('year_academico', academicYear);
-      }
+      const yearValue = parseInt(currentFilters.year, 10);
+      query = query.eq('year_academico', Number.isNaN(yearValue) ? academicYear : yearValue);
 
       // Date filters
       if (currentFilters.startDate) {
@@ -263,12 +263,9 @@ export function useReportData() {
         }
       }
 
-      // Apply course filter
+      // Apply course filter (student.curso is the embedded course object)
       if (currentFilters.courses && currentFilters.courses.length > 0) {
-        result = result.filter(fee => {
-          if (!fee.student || !fee.student.curso) return false;
-          return currentFilters.courses.includes(fee.student.curso);
-        });
+        result = result.filter(fee => currentFilters.courses.includes(fee.student?.curso?.id));
 
         if (import.meta.env.DEV) console.log(`After course filtering: ${result.length} records`);
       }
@@ -391,12 +388,14 @@ export function useReportData() {
   return {
     filters,
     setFilters,
+    appliedFilters,
     loading,
     data,
     filteredData,
     guardians,
     courses,
     students,
+    studentGuardianMap,
     guardianDebtMap,
     activeTab,
     setActiveTab,

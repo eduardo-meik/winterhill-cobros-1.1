@@ -9,6 +9,7 @@ jest.mock('exceljs', () => {
         name,
         columns: [],
         addRow: row => mockAddedRows.push(row),
+        getColumn: () => ({ width: 0 }),
       };
     }
 
@@ -140,5 +141,70 @@ describe('reportes de la pestaña Matrícula (paginación sobre el tope de 1.000
     expect(blob).toBeInstanceOf(Blob);
     expect(builders.cheques.calls).toEqual([[0, 999], [1000, 1999]]);
     expect(mockAddedRows).toHaveLength(1234);
+  });
+
+  it('Libro de Matrícula envía año y estado al RPC y filtra por RUN, curso y fechas', async () => {
+    const run5 = RUN(5).replace(/[^0-9kK]/g, '').toUpperCase();
+    await generateLibroMatriculaReport({
+      year: 2026,
+      enrollmentStatus: 'completed',
+      runs: new Set([run5]),
+      courseNames: new Set(['4 MEDIO A']),
+      labels: { 'Año': '2026' },
+    });
+
+    expect(mockRpc.mock.calls[0][1]).toEqual({ p_year: '2026', p_estado: null, p_enrollment_status: 'completed' });
+    const dataRows = mockAddedRows.filter(row => !Array.isArray(row));
+    expect(dataRows).toHaveLength(1);
+    expect(dataRows[0].run_estudiante).toBe(RUN(5));
+    expect(mockAddedRows.some(row => Array.isArray(row) && row[0] === 'Año:')).toBe(true);
+  });
+
+  it('Libro de Matrícula sin filas que cumplan el filtro falla en vez de exportar vacío', async () => {
+    await expect(generateLibroMatriculaReport({
+      year: 2026,
+      enrollmentStatus: 'completed',
+      courseNames: new Set(['CURSO INEXISTENTE']),
+    })).rejects.toThrow('No se encontraron datos');
+  });
+
+  it('Cheques filtra por año de matrícula, estado, apoderado/estudiante y fechas', async () => {
+    const makeCheque = (id, year, status, guardianId, studentId, fecha) => ({
+      id,
+      numero_serie: '1',
+      banco: 'BANCO',
+      fecha_emision: fecha,
+      monto: 1000,
+      estado: 'pendiente',
+      enrollment: {
+        id: `e-${id}`,
+        year,
+        status,
+        meta: { folio: 'F' },
+        guardian: { id: guardianId, run: '1-9', first_name: 'ANA', last_name: 'PEREZ' },
+        enrollment_students: [{ student: { id: studentId, run: '1-9', first_name: 'LUIS', apellido_paterno: 'PEREZ', curso: { nom_curso: '1 BASICO A' } } }],
+      },
+    });
+    builders.cheques = makeBuilder([
+      makeCheque('ok', 2026, 'completed', 'g1', 's1', '2026-03-10'),
+      makeCheque('otro-anio', 2027, 'completed', 'g1', 's1', '2026-03-10'),
+      makeCheque('borrador', 2026, 'draft', 'g1', 's1', '2026-03-10'),
+      makeCheque('otro-apoderado', 2026, 'completed', 'g2', 's2', '2026-03-10'),
+      makeCheque('fuera-de-rango', 2026, 'completed', 'g1', 's1', '2026-06-01'),
+    ]);
+    mockFrom.mockImplementation(table => (table === 'cheques' ? builders.cheques : builders[table] || makeBuilder([])));
+
+    await generateChequesReport({
+      year: 2026,
+      enrollmentStatus: 'completed',
+      studentIds: new Set(['s1']),
+      guardianIds: new Set(['g1']),
+      dateFrom: '2026-03-01',
+      dateTo: '2026-03-31',
+    });
+
+    const dataRows = mockAddedRows.filter(row => !Array.isArray(row));
+    expect(dataRows).toHaveLength(1);
+    expect(dataRows[0].cheque_id).toBe('ok');
   });
 });

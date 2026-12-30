@@ -109,6 +109,7 @@ export class PDFReport {
       payment.student?.whole_name || 
         `${payment.student?.first_name || ''} ${payment.student?.apellido_paterno || ''}`,
       payment.student?.curso?.nom_curso || 'No asignado',
+      payment.year_academico || 'N/A',
       payment.numero_cuota || 'N/A',
       payment.amount ? `$${Math.round(payment.amount).toLocaleString('es-CL')}` : '$0',
       payment.status === 'paid' ? 'Pagado' : 
@@ -119,7 +120,7 @@ export class PDFReport {
     
     autoTable(this.doc, {
       startY: this.currentY + 8,
-      head: [['Estudiante', 'Curso', 'Cuota N°', 'Monto', 'Estado', 'Vencimiento', 'Método']],
+      head: [['Estudiante', 'Curso', 'Año', 'Cuota N°', 'Monto', 'Estado', 'Vencimiento', 'Método']],
       body: tableData,
       theme: 'grid',
       headStyles: {
@@ -132,13 +133,14 @@ export class PDFReport {
         cellPadding: 3
       },
       columnStyles: {
-        0: { cellWidth: 40 },
-        1: { cellWidth: 25 },
-        2: { cellWidth: 15 },
-        3: { cellWidth: 20 },
-        4: { cellWidth: 20 },
-        5: { cellWidth: 25 },
-        6: { cellWidth: 25 }
+        0: { cellWidth: 36 },
+        1: { cellWidth: 24 },
+        2: { cellWidth: 10 },
+        3: { cellWidth: 12 },
+        4: { cellWidth: 18 },
+        5: { cellWidth: 18 },
+        6: { cellWidth: 22 },
+        7: { cellWidth: 22 }
       },
       margin: { left: this.margin },
       didDrawPage: (data) => {
@@ -153,6 +155,37 @@ export class PDFReport {
       }
     });
     
+    this.currentY = this.doc.lastAutoTable.finalY + 15;
+  }
+
+  addSimpleTable(title, head, rows, columnStyles = {}) {
+    if (this.currentY > (this.pageHeight - 80)) {
+      this.doc.addPage();
+      this.currentY = this.margin;
+    }
+
+    this.doc.setFontSize(12);
+    this.doc.setFont('helvetica', 'bold');
+    this.doc.text(title, this.margin, this.currentY);
+
+    autoTable(this.doc, {
+      startY: this.currentY + 8,
+      head: [head],
+      body: rows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [79, 70, 229],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold'
+      },
+      styles: {
+        fontSize: 8,
+        cellPadding: 3
+      },
+      columnStyles,
+      margin: { left: this.margin }
+    });
+
     this.currentY = this.doc.lastAutoTable.finalY + 15;
   }
 

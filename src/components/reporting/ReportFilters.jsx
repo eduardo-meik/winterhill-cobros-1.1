@@ -145,7 +145,7 @@ export function ReportFilters({
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Año
-              {localFilters.year !== 'all' && String(localFilters.year) === String(academicYear) && (
+              {String(localFilters.year) === String(academicYear) && (
                 <span className="ml-1 text-xs text-primary">(activo)</span>
               )}
             </label>
@@ -154,7 +154,6 @@ export function ReportFilters({
               onChange={(e) => handleFilterChange('year', e.target.value)}
               className="w-full px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-dark-hover text-gray-900 dark:text-white focus:ring-2 focus:ring-primary/20 focus:border-primary"
             >
-              <option value="all">Todos los Años</option>
               {years.map(year => (
                 <option key={year} value={year}>{year}</option>
               ))}
@@ -458,7 +457,7 @@ export function ReportFilters({
             students: localFilters.students?.length || 0,
             date: localFilters.startDate || localFilters.endDate ? 1 : 0,
             month: localFilters.month !== 'all' ? 1 : 0,
-            year: localFilters.year !== 'all' ? 1 : 0,
+            year: String(localFilters.year) !== String(academicYear) ? 1 : 0,
             status: localFilters.status !== 'all' ? 1 : 0,
             search: localFilters.search ? 1 : 0,
           }).reduce((total, [key, val]) => total + val, 0) > 0 ? (
@@ -567,7 +566,7 @@ export function ReportFilters({
                   })()}
                 </span>
               )}
-              {localFilters.year !== 'all' && (
+              {String(localFilters.year) !== String(academicYear) && (
                 <span className="bg-teal-100 dark:bg-teal-800/30 text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded-full text-xs">
                   Año: {localFilters.year}
                 </span>
@@ -592,7 +591,7 @@ export function ReportFilters({
                 startDate: '',
                 endDate: '',
                 month: 'all',
-                year: 'all'
+                year: String(academicYear)
               };
               
               // Update local state immediately to provide visual feedback
